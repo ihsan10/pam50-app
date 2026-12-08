@@ -69,7 +69,7 @@ Confusion matrix of the shipped model (rows = algorithm label, columns = model p
 
 ## What the weights say
 
-Because each gene is standardised, the weights in `model.json` are comparable across genes: a positive weight means higher expression of that gene pushes toward that subtype, a negative weight pushes away. The largest weights per subtype, from the export report (full table in `outputs/lr_coefficients.csv`):
+Because each gene is standardised, the weights in `model.json` are comparable across genes: a positive weight means higher expression of that gene pushes toward that subtype, a negative weight pushes away. The largest weights per subtype, from the export report (full table in outputs/lr_coefficients.csv, not committed):
 
 - **Basal:** FOXC1 (+), CDH3 (+), KRT17 (+); FOXA1 (-), PGR (-), CXXC5 (-)
 - **Her2:** ERBB2 (+); ESR1 (-), SLC39A6 (-), KRT14 (-), SFRP1 (-), FOXC1 (-)
