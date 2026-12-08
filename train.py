@@ -15,14 +15,24 @@ DESIGN (every choice is explained in the report):
     well a model trained on HiSeq transfers to NextSeq.
   * ~20% of patients form a TEST set that is touched exactly once (stage 'final').
 
-TWO STAGES:
+SHIPPED MODEL = LOGISTIC REGRESSION (decision after the first test look: XGBoost and logistic
+regression perform the same, so the simpler one is shipped). Order of stages:
+  python train.py cv  ->  python train.py final  ->  python train.py export-lr
+'final' keeps XGBoost as the comparison model (bundle in model_bundle_xgboost/). 'export-lr'
+refits logistic regression on the development patients with the C chosen in 'cv', chooses its
+threshold from development cross-validation, reports the test set (already used; nothing is tuned
+on it) and writes model_bundle/ as plain JSON (no pickle, no scikit-learn needed to load it).
+
+STAGES:
   python train.py cv      Development patients only: tuning, model comparison, sanity
                           controls, calibration, threshold, replicate reproducibility,
                           platform transfer, applicability domain, explainability.
                           The test set is never used. Run it as often as you like.
-  python train.py final   Looks at the TEST set ONCE, writes the report and model_bundle/.
-                          Refuses to run twice unless you add --force (the report then
-                          says the test set was looked at more than once).
+  python train.py final   Looks at the TEST set ONCE, writes the report and the XGBoost
+                          comparison bundle (model_bundle_xgboost/). Refuses to run twice
+                          unless you add --force (the report then says the test set was
+                          looked at more than once).
+  python train.py export-lr   Exports the shipped logistic regression to model_bundle/.
 
 Files are found automatically if they are in the current folder
 (*gene_expression*.csv and *series_matrix*.txt). Or give them explicitly:
@@ -38,6 +48,7 @@ import json
 import math
 import os
 import re
+import shutil
 import sys
 import time
 from collections import Counter
@@ -67,7 +78,9 @@ CV_FOLDS = 5                   # cross-validation folds on the development patie
 TEST_FRACTION = 0.20           # share of PATIENTS held out as the final test set
 DEFAULT_N_ITER = 20            # random-search settings tried for XGBoost
 LR_C_GRID = [0.01, 0.1, 1, 10, 100]    # regularisation strengths tried for logistic regression
-VERSION = "1.0.0"
+VERSION = "1.0.0"              # version written by the XGBoost 'final' stage (comparison bundle)
+LR_VERSION = "2.0.0"           # shipped model = logistic regression; new file format => major version
+XGB_ARCHIVE = "model_bundle_xgboost"   # where the XGBoost comparison bundle is kept
 INPUT_SCALE = "log2(FPKM+0.1)"
 LABEL_NOTE = ("Labels are outputs of the PAM50 algorithm (Parker method), not independent "
               "clinical truth, so this model measures agreement with that algorithm.")
@@ -157,9 +170,13 @@ def open_text(path):
 
 
 def count_test_looks(outdir):
-    """How many times has the test set been evaluated so far? (one line per look in the lock file)"""
+    """How many times has the test set been evaluated by a 'final' look? (one line per look in the lock
+    file; lines starting with 'export-lr' record the logistic-regression export and are not counted)"""
     path = os.path.join(outdir, "TEST_SET_USED.txt")
-    return len(open(path, encoding="utf-8").read().splitlines()) if os.path.exists(path) else 0
+    if not os.path.exists(path):
+        return 0
+    lines = open(path, encoding="utf-8").read().splitlines()
+    return len([ln for ln in lines if ln.strip() and not ln.startswith("export-lr")])
 
 
 def short_instrument(name):
@@ -568,8 +585,8 @@ def print_replicates(p, title):
                      "model_matches_repeat_label": float(ma)}
     print("  Meaning: 'PAM50 labels agree' is how often the ALGORITHM gives the same subtype to two "
           "measurements of one tumour.")
-    print("  That is a realistic ceiling for agreement with the algorithm. 'Model predictions agree' "
-          "is the model's own reproducibility.")
+    print("  It shows how many tumours sit near a subtype boundary (the label is a function of the 50 values, "
+          "so this is not a hard cap on agreement). 'Model predictions agree' is the model's own reproducibility.")
     return out
 
 
@@ -889,7 +906,7 @@ def stage_final(args, X, df, y, classes, idx, outdir, bundle_dir):
     rep_stats = print_replicates(pairs, "Test replicate pairs:")
 
     # ---------- export the bundle (contract with the web app) ----------
-    header("EXPORT: model_bundle/")
+    header(f"EXPORT: {bundle_dir}/ (XGBoost comparison model)")
     os.makedirs(bundle_dir, exist_ok=True)
     xgb_model.get_booster().save_model(os.path.join(bundle_dir, "model.json"))   # JSON only: no pickle, no joblib
     s = summaries["XGBoost (tuned)"]
@@ -930,7 +947,7 @@ def stage_final(args, X, df, y, classes, idx, outdir, bundle_dir):
     for j, c in enumerate(classes):
         out[f"p_{c}"] = proba[:, j]
     out = pd.concat([out, Xt.reset_index(drop=True)], axis=1)      # keep the 50 inputs, for check_bundle.py
-    out.to_csv(os.path.join(outdir, "test_predictions.csv"), index=False)
+    out.to_csv(os.path.join(outdir, "test_predictions_xgboost.csv"), index=False)
     save_json(os.path.join(outdir, "final_results.json"), {
         "test_summaries": summaries, "bootstrap_vs_baselines": verdicts, "calibration_test": cal,
         "calibration_test_after_temperature": cal_T, "temperature": T,
@@ -942,19 +959,266 @@ def stage_final(args, X, df, y, classes, idx, outdir, bundle_dir):
                      "sklearn": sklearn.__version__, "xgboost": xgboost.__version__}})
     with open(lock, "a", encoding="utf-8") as fh:
         fh.write(f"{datetime.datetime.now().isoformat(timespec='seconds')} macroF1={s['macro_f1']:.4f}\n")
-    print(f"Saved: {bundle_dir}/model.json, meta.json, applicability.json; {outdir}/test_predictions.csv, final_results.json")
+    print(f"Saved: {bundle_dir}/model.json, meta.json, applicability.json; {outdir}/test_predictions_xgboost.csv, "
+          "final_results.json")
+    print("NOTE: this XGBoost bundle is the COMPARISON model. The shipped model is exported by "
+          "'python train.py export-lr' (logistic regression).")
     print("NEXT: paste this report to me.")
+
+
+# ============================ logistic regression (shipped) ========================
+def lr_to_dict(model, classes, genes):
+    """Plain-numbers description of the fitted pipeline StandardScaler -> LogisticRegression."""
+    scaler, lr = model.named_steps["standardscaler"], model.named_steps["logisticregression"]
+    assert list(lr.classes_) == list(range(len(classes))), "class order mismatch"
+    assert lr.coef_.shape == (len(classes), len(genes))
+    return {
+        "model_type": "logistic_regression",
+        "classes": list(classes),                       # order of the probability columns
+        "genes": list(genes),                           # order of the 50 input columns
+        "coef": lr.coef_.tolist(),                      # 5 x 50, applies to the SCALED input
+        "intercept": lr.intercept_.tolist(),            # 5
+        "mean": scaler.mean_.tolist(),                  # 50, per-gene mean of the development patients
+        "scale": scaler.scale_.tolist(),                # 50, per-gene standard deviation
+        "how_to_predict": "z = (x - mean) / scale ; logits = coef @ z + intercept ; "
+                          "probabilities = softmax(logits)",
+    }
+
+
+def lr_numpy_proba(d, X):
+    """The prediction rule using only numpy and the numbers in model.json."""
+    z = (np.asarray(X, float) - np.asarray(d["mean"])) / np.asarray(d["scale"])
+    logits = z @ np.asarray(d["coef"]).T + np.asarray(d["intercept"])
+    logits = logits - logits.max(axis=1, keepdims=True)
+    e = np.exp(logits)
+    return e / e.sum(axis=1, keepdims=True)
+
+
+def stage_export_lr(args, X, df, y, classes, idx, outdir, bundle_dir):
+    """Refit logistic regression on the development patients with the C chosen in 'cv' (nothing is
+    re-tuned), choose its 'uncertain' threshold from DEVELOPMENT cross-validation, score the test
+    set (already used once before) and export the plain-JSON bundle."""
+    K = len(classes)
+    cv_path = os.path.join(outdir, "cv_results.json")
+    if not os.path.exists(cv_path):
+        raise SystemExit("Run 'python train.py cv' first (cv_results.json not found).")
+    cvres = json.load(open(cv_path, encoding="utf-8"))
+    assert cvres["classes"] == list(classes), "class order changed since the cv stage"
+    lr_C, d2_thr = float(cvres["lr_C"]), float(cvres["domain"]["d2_threshold"])
+    n_prev = count_test_looks(outdir)
+    io, ir, to, tr_ = idx["dev_o"], idx["dev_r"], idx["test_o"], idx["test_r"]
+    Xd, yd, Xt, yt = X.iloc[io], y[io], X.iloc[to], y[to]
+    te_df = df.iloc[to].reset_index(drop=True)
+
+    header("DECISION: the shipped model is LOGISTIC REGRESSION")
+    oofs = cvres.get("oof_summaries", {})
+    f_x = next((v["macro_f1"] for k, v in oofs.items() if k.startswith("XGBoost")), None)
+    f_l = next((v["macro_f1"] for k, v in oofs.items() if k.startswith("Logistic")), None)
+    if f_x is not None and f_l is not None:
+        print(f"Development cross-validation macro F1: XGBoost {f_x:.3f}, logistic regression {f_l:.3f}.")
+    print("Why: the two models perform the same within noise (see the bootstrap line below). With equal accuracy the "
+          "simpler model wins: it is just 5 x 50 weights, readable, needs no machine-learning library to run, "
+          "and each gene's effect can be read directly.")
+    if n_prev:
+        print(f"TEST SET STATUS: the test set was already evaluated {n_prev} time(s) in 'final', where logistic "
+              "regression was scored as a comparison model. It is looked at again below only to report THIS model's "
+              "numbers. Nothing (C, threshold, calibration) is tuned on it, so the numbers are honest but they are "
+              "not a fresh, untouched estimate: the model was chosen after the test set had been seen.")
+    else:
+        print("TEST SET STATUS: 'final' has not been run, so this is the first time the test set is used.")
+    print(f"Regularisation strength C = {lr_C:g} was chosen by cross-validation in the 'cv' stage (not re-tuned).")
+
+    # ------------------------------------------------ development-only decisions
+    header("STEP 1: threshold and calibration from DEVELOPMENT cross-validation only")
+    po, proba_o, _ = oof_predict(make_lr(lr_C), X, y, df, io, ir, K, True)
+    s_dev = summarize(yd, po, K)
+    print_comparison({f"Logistic regression, out-of-fold (n={len(yd)})": s_dev}, classes)
+    cal_dev = calibration_report(yd, proba_o, K)
+    print_calibration(cal_dev, "Calibration (out-of-fold, development patients)")
+    T = fit_temperature(yd, proba_o)
+    cal_dev_T = calibration_report(yd, apply_temperature(proba_o, T), K)
+    print(f"\nTemperature scaling check (development only): T = {T:.2f}; log loss {cal_dev['log_loss']:.4f} -> "
+          f"{cal_dev_T['log_loss']:.4f}, ECE {cal_dev['ece']:.4f} -> {cal_dev_T['ece']:.4f}. "
+          "NOT applied: the app uses the model's raw probabilities.")
+    if T <= 0.31 or T >= 4.99:
+        print("  WARNING: T reached the edge of the allowed range (0.3 to 5): these probabilities are far from "
+              "calibrated and T is not a reliable estimate. Read the reliability table above before trusting "
+              "the probabilities.")
+    elif abs(cal_dev["ece"]) > 0.05:
+        print(f"  NOTE: ECE {cal_dev['ece']:.3f} is above 0.05, so the stated probabilities are not well calibrated "
+              "(for balanced, regularised logistic regression this is usually under-confidence). "
+              "The uncertain-threshold is still valid as a ranking cut-off, but do not read 0.8 as '80% right'.")
+    rows = threshold_table(yd, proba_o, K)
+    chosen, met = choose_threshold(rows)
+    thr = float(chosen["threshold"])
+    print(f"\nRule (fixed in advance, same as for XGBoost): lowest threshold with accuracy >= {TARGET_ACC:.2f} on the "
+          f"samples it answers while answering >= {100 * MIN_COVERAGE:.0f}% of samples.")
+    print_threshold_table(rows, chosen)
+    if met:
+        print(f"\n'uncertain_below' = {thr:.2f}: out-of-fold it answers {100 * chosen['coverage']:.1f}% of patients "
+              f"and is right {100 * chosen['accuracy_answered']:.1f}% of the time when it answers.")
+        if thr <= min(THRESHOLD_GRID) + 1e-9:
+            print(f"  NOTE: the rule is already met at the LOWEST grid value ({thr:.2f}), so the 'uncertain' flag "
+                  "would rarely trigger; the true cut-off could be lower. Discuss before shipping.")
+    else:
+        print(f"\nNo threshold met the rule. Fallback = {thr:.2f} (best accuracy while answering >= "
+              f"{100 * MIN_COVERAGE:.0f}%). The target accuracy is NOT reached; discuss this before using it.")
+
+    # ------------------------------------------------ final fit and the test report
+    header("FINAL FIT on all development patients, then report on the (already used) test set")
+    lr = make_lr(lr_C).fit(Xd, yd)
+    pred = np.asarray(lr.predict(Xt))
+    proba = normalise(lr.predict_proba(Xt))
+    s = summarize(yt, pred, K)
+    print_detail("Logistic regression, TEST", s, classes)
+    fr_path = os.path.join(outdir, "final_results.json")
+    first = json.load(open(fr_path, encoding="utf-8")) if os.path.exists(fr_path) else None
+    prev_lr = None
+    if first:
+        for name, sm in first["test_summaries"].items():
+            if name.startswith("Logistic regression"):
+                prev_lr = sm
+        xg = first["test_summaries"].get("XGBoost (tuned)")
+        if prev_lr:
+            same = abs(prev_lr["macro_f1"] - s["macro_f1"]) < 1e-9
+            print(f"\nCheck against the first look: logistic regression macro F1 was {prev_lr['macro_f1']:.4f} in "
+                  f"final_report.txt, now {s['macro_f1']:.4f} -> {'IDENTICAL (same refit, nothing changed)' if same else 'DIFFERENT: investigate before shipping'}.")
+        if xg:
+            print_comparison({"XGBoost (tuned), test, from first look": xg, "Logistic regression, test": s}, classes)
+            vs = first.get("bootstrap_vs_baselines", {})
+            for name, v in vs.items():
+                if name.startswith("Logistic regression"):
+                    print(f"XGBoost minus logistic regression (macro F1, from the first look): {v['diff']:+.3f} "
+                          f"[{v['lo']:+.3f}, {v['hi']:+.3f}] -> {v['verdict']}")
+
+    header("CALIBRATION and threshold on the test set (reported only; nothing is changed because of it)")
+    cal = calibration_report(yt, proba, K)
+    print_calibration(cal, "Calibration (test, raw model probabilities = what the app will see)")
+    top, ptop = proba.max(1), proba.argmax(1)
+    ans = top >= thr
+    acc_ans = float((ptop[ans] == yt[ans]).mean()) if ans.any() else float("nan")
+    print(f"\nThreshold {thr:.2f} (chosen on development data): answers {100 * ans.mean():.1f}% of test patients and "
+          f"is right {100 * acc_ans:.1f}% of the time when it answers; {int((~ans).sum())} of {len(yt)} are 'uncertain'.")
+
+    header("APPLICABILITY DOMAIN on the test set (unchanged: it depends on the genes, not on the model)")
+    dom = fit_domain(Xd, yd, K)
+    d2_t = domain_d2(dom, Xt)
+    fl = d2_t > d2_thr
+    print(f"Flagged as unusual: {int(fl.sum())} of {len(fl)} ({100 * fl.mean():.1f}%).")
+
+    insts = sorted(set(te_df["instrument"]))
+    header("BY SEQUENCING INSTRUMENT (test)")
+    by_inst = {}
+    for inst in insts if len(insts) > 1 else []:
+        mi = (te_df["instrument"] == inst).to_numpy()
+        si = summarize(yt[mi], pred[mi], K)
+        by_inst[inst] = si
+        print(f"  {inst:14s} n={si['n']:4d} accuracy {si['accuracy']:.3f} macro F1 {si['macro_f1']:.3f}")
+
+    header("REPRODUCIBILITY on test replicate pairs")
+    pred_r = np.asarray(lr.predict(X.iloc[tr_])) if len(tr_) else np.array([], int)
+    pairs = replicate_pairs(df, y, to, tr_, pred, pred_r)
+    rep_stats = print_replicates(pairs, "Test replicate pairs:")
+
+    header("EXPLAINABILITY: what the weights say (standardised genes, so weights are comparable)")
+    coef = lr.named_steps["logisticregression"].coef_
+    crow = [{"subtype": c, "gene": g, "coef": float(coef[k, j])} for k, c in enumerate(classes) for j, g in enumerate(PAM50)]
+    pd.DataFrame(crow).to_csv(os.path.join(outdir, "lr_coefficients.csv"), index=False)
+    for k, c in enumerate(classes):
+        order = np.argsort(-np.abs(coef[k]))[:6]
+        print(f"  {c:7s}: " + "  ".join(f"{PAM50[j]}({'+' if coef[k, j] >= 0 else '-'}{abs(coef[k, j]):.2f})" for j in order))
+    print("(+ = higher expression pushes toward that subtype, - = away. Check against known biology. "
+          "Full table: lr_coefficients.csv)")
+
+    # ------------------------------------------------ export
+    header("EXPORT: model_bundle/ (logistic regression, plain JSON)")
+    old_meta = os.path.join(bundle_dir, "meta.json")
+    if os.path.exists(old_meta) and "model_type" not in json.load(open(old_meta, encoding="utf-8")):
+        if os.path.exists(XGB_ARCHIVE):
+            print(f"The previous XGBoost bundle is already kept in {XGB_ARCHIVE}/ ; it will be overwritten here.")
+        else:
+            shutil.copytree(bundle_dir, XGB_ARCHIVE)
+            print(f"Previous XGBoost bundle copied to {XGB_ARCHIVE}/ (kept as the comparison model).")
+    old_pred = os.path.join(outdir, "test_predictions.csv")
+    if os.path.exists(old_pred) and not os.path.exists(os.path.join(outdir, "test_predictions_xgboost.csv")):
+        os.replace(old_pred, os.path.join(outdir, "test_predictions_xgboost.csv"))
+        print("outputs/test_predictions.csv (XGBoost) renamed to test_predictions_xgboost.csv")
+    os.makedirs(bundle_dir, exist_ok=True)
+    model_dict = lr_to_dict(lr, classes, PAM50)
+    with open(os.path.join(bundle_dir, "model.json"), "w", encoding="utf-8") as fh:
+        json.dump(model_dict, fh, indent=1)                 # repr() of a float round-trips exactly
+    meta = {
+        "classes": list(classes),
+        "genes": list(PAM50),
+        "input_scale": INPUT_SCALE,
+        "uncertain_below": thr,
+        "version": LR_VERSION,
+        "trained_on": f"GSE96058 (SCAN-B; {', '.join(sorted(set(df['instrument'])))}), "
+                      f"trained {datetime.date.today().isoformat()}; logistic regression chosen after the test set "
+                      "had already been used once, so test metrics are not a fresh untouched estimate",
+        "metrics": {"macro_f1": round(s["macro_f1"], 4),
+                    "balanced_accuracy": round(s["balanced_accuracy"], 4),
+                    "per_subtype_recall": {c: round(r, 4) for c, r in zip(classes, s["recall"])}},
+        "n_train": int(len(yd)),
+        "n_test": int(len(yt)),
+        "label_note": LABEL_NOTE,
+        "model_type": "logistic_regression",
+    }
+    save_json(os.path.join(bundle_dir, "meta.json"), meta)
+    save_json(os.path.join(bundle_dir, "applicability.json"), {
+        "purpose": "Flag inputs that look unlike the training data. d2 = min over subtypes of "
+                   "(x-mean)' * precision * (x-mean); if d2 > d2_threshold the sample is unusual.",
+        "floor": LOG2_0_1, "genes": list(PAM50), "classes": list(classes),
+        "class_means": dom["mu"], "precision": dom["prec"], "d2_threshold": d2_thr,
+        "rule": "Values below 'floor' are impossible on the log2(FPKM+0.1) scale: reject as wrong scale."})
+
+    # round trip: reload model.json and predict with numpy only; must equal sklearn's predict_proba
+    reloaded = json.load(open(os.path.join(bundle_dir, "model.json"), encoding="utf-8"))
+    p_np = lr_numpy_proba(reloaded, Xt.to_numpy())
+    diff = float(np.abs(p_np - lr.predict_proba(Xt)).max())
+    diff_dev = float(np.abs(lr_numpy_proba(reloaded, Xd.to_numpy()) - lr.predict_proba(Xd)).max())
+    same_class = int((p_np.argmax(1) == lr.predict_proba(Xt).argmax(1)).sum())
+    print(f"numpy-only prediction from model.json vs scikit-learn predict_proba: largest difference "
+          f"{diff:.2e} (test), {diff_dev:.2e} (development); same class on {same_class} of {len(yt)} test patients")
+    assert diff < 1e-9 and diff_dev < 1e-9 and same_class == len(yt), "export does not reproduce scikit-learn!"
+    assert (lr.predict(Xt) == lr.predict_proba(Xt).argmax(1)).all()
+
+    out = pd.DataFrame({"sample": te_df["sample"], "patient": te_df["patient"],
+                        "true": [classes[i] for i in yt], "predicted": [classes[i] for i in pred],
+                        "domain_d2": d2_t, "outside_domain": fl})
+    for j, c in enumerate(classes):
+        out[f"p_{c}"] = proba[:, j]                      # scikit-learn's predict_proba, for check_bundle.py
+    out = pd.concat([out, Xt.reset_index(drop=True)], axis=1)
+    out.to_csv(os.path.join(outdir, "test_predictions.csv"), index=False)
+    save_json(os.path.join(outdir, "final_results_lr.json"), {
+        "model": "logistic_regression", "lr_C": lr_C, "test_summary": s, "oof_dev_summary": s_dev,
+        "calibration_dev_oof": cal_dev, "calibration_test": cal, "threshold": thr, "threshold_rule_met": met,
+        "threshold_table_dev": rows, "threshold_coverage_test": float(ans.mean()),
+        "threshold_accuracy_test": acc_ans, "domain_flagged_test": float(fl.mean()),
+        "by_instrument": by_inst, "replicates_test": rep_stats,
+        "numpy_vs_sklearn_max_diff_test": diff, "test_looks_before_this": n_prev,
+        "n_dev_patients": int(len(yd)), "n_test_patients": int(len(yt)),
+        "versions": {"python": sys.version.split()[0], "numpy": np.__version__, "pandas": pd.__version__,
+                     "sklearn": sklearn.__version__}})
+    with open(os.path.join(outdir, "TEST_SET_USED.txt"), "a", encoding="utf-8") as fh:
+        fh.write(f"export-lr {datetime.datetime.now().isoformat(timespec='seconds')} "
+                 f"macroF1={s['macro_f1']:.4f} (report only; nothing tuned on the test set)\n")
+    print(f"Saved: {bundle_dir}/model.json, meta.json, applicability.json; {outdir}/test_predictions.csv, "
+          "final_results_lr.json, lr_coefficients.csv")
+    print("NEXT: run  python check_bundle.py  and paste its output.")
 
 
 # ======================================= main ======================================
 def main():
     ap = argparse.ArgumentParser(description="PAM50 model training (see top of file)")
-    ap.add_argument("stage", choices=["cv", "final"])
+    ap.add_argument("stage", choices=["cv", "final", "export-lr"])
     ap.add_argument("--expr", help="expression CSV (genes in rows, samples in columns)")
     ap.add_argument("--meta", nargs="+", help="one or more GEO series_matrix files")
     ap.add_argument("--n-iter", type=int, default=DEFAULT_N_ITER, help="random-search settings to try")
     ap.add_argument("--outdir", default="outputs")
-    ap.add_argument("--bundle-dir", default="model_bundle")
+    ap.add_argument("--bundle-dir", default=None,
+                    help="default: model_bundle for export-lr (the shipped model), "
+                         f"{XGB_ARCHIVE} for final (the XGBoost comparison model)")
     ap.add_argument("--force", action="store_true", help="allow a second look at the test set")
     args = ap.parse_args()
 
@@ -975,8 +1239,12 @@ def main():
         raise SystemExit(f"The test set was already evaluated {n_prev} time(s) (see {args.outdir}/TEST_SET_USED.txt). "
                          "Looking again and then changing the model makes the test numbers optimistic. "
                          "If you really must, run again with --force; the new report will say so.")
+    if args.bundle_dir is None:
+        args.bundle_dir = XGB_ARCHIVE if args.stage == "final" else "model_bundle"
     if args.stage == "cv":
         report = "cv_report.txt"
+    elif args.stage == "export-lr":
+        report = "export_lr_report.txt"
     else:
         report = "final_report.txt" if n_prev == 0 else f"final_report_look{n_prev + 1}.txt"
     sys.stdout = Tee(os.path.join(args.outdir, report))
@@ -999,8 +1267,10 @@ def main():
               "(held out; not touched until 'final')")
         if args.stage == "cv":
             stage_cv(args, X, df, y, classes, idx, args.outdir)
-        else:
+        elif args.stage == "final":
             stage_final(args, X, df, y, classes, idx, args.outdir, args.bundle_dir)
+        else:
+            stage_export_lr(args, X, df, y, classes, idx, args.outdir, args.bundle_dir)
     except SystemExit:
         raise
     except Exception:

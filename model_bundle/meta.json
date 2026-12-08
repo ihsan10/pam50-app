@@ -59,21 +59,22 @@
     "UBE2T"
   ],
   "input_scale": "log2(FPKM+0.1)",
-  "uncertain_below": 0.65,
-  "version": "1.0.0",
-  "trained_on": "GSE96058 (SCAN-B; HiSeq 2000, NextSeq 500), trained 2026-12-07",
+  "uncertain_below": 0.7,
+  "version": "2.0.0",
+  "trained_on": "GSE96058 (SCAN-B; HiSeq 2000, NextSeq 500), trained 2026-12-08; logistic regression chosen after the test set had already been used once, so test metrics are not a fresh untouched estimate",
   "metrics": {
-    "macro_f1": 0.8972,
-    "balanced_accuracy": 0.9045,
+    "macro_f1": 0.9098,
+    "balanced_accuracy": 0.9256,
     "per_subtype_recall": {
-      "Basal": 0.9559,
+      "Basal": 0.9706,
       "Her2": 0.9385,
       "LumA": 0.9307,
       "LumB": 0.9247,
-      "Normal": 0.7727
+      "Normal": 0.8636
     }
   },
   "n_train": 2618,
   "n_test": 655,
-  "label_note": "Labels are outputs of the PAM50 algorithm (Parker method), not independent clinical truth, so this model measures agreement with that algorithm."
+  "label_note": "Labels are outputs of the PAM50 algorithm (Parker method), not independent clinical truth, so this model measures agreement with that algorithm.",
+  "model_type": "logistic_regression"
 }
