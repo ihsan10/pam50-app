@@ -3,7 +3,9 @@ import math
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from model import GENES, predict
+from model import FLOOR, GENES, INPUT_SCALE, predict
+
+TOLERANCE = 1e-4
 
 app = FastAPI()
 
@@ -30,5 +32,18 @@ def predict_sample(req: PredictRequest):
         raise HTTPException(
             status_code=422,
             detail={"message": f"Non-finite values for: {', '.join(not_finite)}"},
+        )
+    
+    too_low = [g for g in GENES if req.values[g] < FLOOR - TOLERANCE]
+    if too_low:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": (
+                    f"Values below {FLOOR:.4f} are impossible on {INPUT_SCALE}: "
+                    f"{', '.join(too_low)}. Is your data on a different scale?"
+                ),
+                "genes": too_low,
+            },
         )
     return predict(req.values)
