@@ -1,0 +1,51 @@
+from fastapi.testclient import TestClient
+
+import model
+from main import app
+
+client = TestClient(app)
+
+
+def mean_sample():
+    # "average" sample: every gene at the training mean
+    return dict(zip(model.GENES, model.mean.tolist()))
+
+
+def test_valid_sample():
+    r = client.post("/api/predict", json={"values": mean_sample()})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["subtype"] in model.CLASSES
+    assert abs(sum(body["probabilities"].values()) - 1) < 1e-9
+    assert body["uncertain"] is False
+
+
+def test_missing_gene_names_the_gene():
+    values = mean_sample()
+    del values["ESR1"]
+    r = client.post("/api/predict", json={"values": values})
+    assert r.status_code == 422
+    assert "ESR1" in r.text
+
+
+def test_non_numeric_value_rejected():
+    values = mean_sample()
+    values["ESR1"] = "abc"
+    r = client.post("/api/predict", json={"values": values})
+    assert r.status_code == 422
+    assert "ESR1" in r.text
+
+
+def test_infinite_value_rejected():
+    values = mean_sample()
+    values["MKI67"] = "inf"
+    r = client.post("/api/predict", json={"values": values})
+    assert r.status_code == 422
+    assert "MKI67" in r.text
+
+
+def test_uncertain_flag(monkeypatch):
+    # raise the threshold above this sample's top probability (~0.99)
+    monkeypatch.setattr(model, "UNCERTAIN_BELOW", 0.999)
+    r = client.post("/api/predict", json={"values": mean_sample()})
+    assert r.json()["uncertain"] is True
