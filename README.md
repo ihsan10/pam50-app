@@ -1,4 +1,5 @@
 # pam50-app
+![CI](https://github.com/ihsan10/pam50-app/actions/workflows/ci.yml/badge.svg)
 
 Web app that predicts the PAM50 breast cancer subtype (Basal, Her2, LumA, LumB,
 Normal) from 50 gene expression values. Research use only. The model measures
