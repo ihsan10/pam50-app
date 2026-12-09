@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { predict } from './api'
+import { getDemo, predict } from './api'
 import { parseSample } from './csv'
 import type { ParseResult } from './csv'
 import ErrorNotice from './ErrorNotice'
@@ -9,6 +9,12 @@ import type { ErrorView } from './errors'
 import type { PredictResponse } from './types'
 
 const MAX_BYTES = 5 * 1024 * 1024
+
+const DEMOS = [
+  { key: 'basal', label: 'Basal' },
+  { key: 'luma', label: 'LumA' },
+  { key: 'her2', label: 'Her2' },
+]
 
 interface Props {
   genes: string[]
@@ -34,14 +40,13 @@ function Upload({ genes, onResult }: Props) {
     setParsed(parseSample(await file.text(), genes))
   }
 
-  async function run() {
-    if (!parsed || !parsed.ok) return
+  async function analyse(values: Record<string, number>) {
     setRunning(true)
     setError(null)
     // after 5 seconds, tell the user the server may still be starting up
     const timer = window.setTimeout(() => setSlow(true), 5000)
     try {
-      onResult(await predict(parsed.values))
+      onResult(await predict(values))
     } catch (e) {
       setError(describeError(e))
     } finally {
@@ -49,6 +54,26 @@ function Upload({ genes, onResult }: Props) {
       setSlow(false)
       setRunning(false)
     }
+  }
+
+  async function run() {
+    if (!parsed || !parsed.ok) return
+    await analyse(parsed.values)
+  }
+
+  async function loadDemo(key: string) {
+    setError(null)
+    let result: ParseResult
+    try {
+      result = parseSample(await getDemo(key), genes)
+    } catch (e) {
+      // no file is loaded yet, so "Try again" would have nothing to re-run: the user clicks the demo again
+      setError({ ...describeError(e), retry: false })
+      return
+    }
+    setFileName(`demo-${key}.csv`)
+    setParsed(result)
+    if (result.ok && result.missing.length === 0) await analyse(result.values)
   }
 
   const canRun = parsed !== null && parsed.ok && parsed.missing.length === 0
@@ -61,6 +86,19 @@ function Upload({ genes, onResult }: Props) {
         header row of gene names and one row of values, or two columns named gene and value.
       </p>
       <input type="file" accept=".csv,.tsv,.txt" onChange={onFile} />
+
+      <p className="demo-row">
+        No file at hand? Try a demo:{' '}
+        {DEMOS.map((d) => (
+          <button key={d.key} onClick={() => loadDemo(d.key)} disabled={running}>
+            Try demo: {d.label}
+          </button>
+        ))}
+      </p>
+      <p className="note">
+        The demos are public GSE96058 (SCAN-B) samples, picked because the model is confident
+        about them. They are not typical samples and only illustrate how the app works.
+      </p>
 
       {parsed && !parsed.ok && (
         <p className="error" role="alert">
