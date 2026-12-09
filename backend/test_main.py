@@ -65,3 +65,13 @@ def test_uncertain_flag(monkeypatch):
     monkeypatch.setattr(model, "UNCERTAIN_BELOW", 0.999)
     r = client.post("/api/predict", json={"values": mean_sample()})
     assert r.json()["uncertain"] is True
+
+def test_model_info():
+    r = client.get("/api/model")
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["genes"]) == 50
+    assert len(body["classes"]) == 5
+    assert body["uncertain_below"] == model.meta["uncertain_below"]
+    for secret in ("coef", "intercept", "mean", "scale"):
+        assert secret not in body

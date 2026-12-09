@@ -3,9 +3,13 @@ import math
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from model import FLOOR, GENES, INPUT_SCALE, predict
+from model import FLOOR, GENES, INPUT_SCALE, meta, predict
 
 TOLERANCE = 1e-4
+PUBLIC_FIELDS = [
+    "version", "model_type", "classes", "genes", "input_scale", "uncertain_below",
+    "metrics", "trained_on", "n_train", "n_test", "label_note",
+]
 
 app = FastAPI()
 
@@ -17,6 +21,10 @@ class PredictRequest(BaseModel):
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+@app.get("/api/model")
+def model_info():
+    return {k: meta[k] for k in PUBLIC_FIELDS}
 
 
 @app.post("/api/predict")
