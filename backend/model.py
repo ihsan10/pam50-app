@@ -1,4 +1,5 @@
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +14,8 @@ with open(BUNDLE / "model.json", encoding="utf-8") as f:
 GENES = meta["genes"]
 CLASSES = meta["classes"]
 UNCERTAIN_BELOW = meta["uncertain_below"]
+INPUT_SCALE = meta["input_scale"]
+FLOOR = math.log2(0.1)  # zero FPKM on this scale: -3.3219
 
 coef = np.array(model["coef"])
 intercept = np.array(model["intercept"])

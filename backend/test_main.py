@@ -1,9 +1,25 @@
 from fastapi.testclient import TestClient
 
 import model
+import math
 from main import app
 
 client = TestClient(app)
+
+def test_value_below_floor_rejected():
+    values = mean_sample()
+    values["ESR1"] = -5
+    r = client.post("/api/predict", json={"values": values})
+    assert r.status_code == 422
+    assert "ESR1" in r.text
+    assert "log2(FPKM+0.1)" in r.text
+
+
+def test_value_at_floor_accepted():
+    values = mean_sample()
+    values["ESR1"] = math.log2(0.1)  # zero FPKM is a valid value
+    r = client.post("/api/predict", json={"values": values})
+    assert r.status_code == 200
 
 
 def mean_sample():
