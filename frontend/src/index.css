@@ -42,3 +42,20 @@ footer {
   font-size: 0.85rem;
   color: #555;
 }
+
+.error {
+  color: #a4161a;
+  font-weight: 600;
+}
+
+button {
+  margin-top: 8px;
+  padding: 8px 16px;
+  font: inherit;
+}
+
+pre {
+  padding: 12px;
+  background: #eee;
+  overflow-x: auto;
+}

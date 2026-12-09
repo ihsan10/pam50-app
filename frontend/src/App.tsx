@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { getModel } from './api'
-import type { ModelInfo } from './types'
+import Upload from './Upload'
+import type { ModelInfo, PredictResponse } from './types'
 
 function App() {
   const [model, setModel] = useState<ModelInfo | null>(null)
   const [failed, setFailed] = useState(false)
+  const [result, setResult] = useState<PredictResponse | null>(null)
 
   useEffect(() => {
     getModel()
@@ -31,7 +33,9 @@ function App() {
       </p>
 
       <main>
-        <p>Upload and results will appear here (tickets #12 and #13).</p>
+        {model && <Upload genes={model.genes} onResult={setResult} />}
+        {/* temporary: ticket #13 replaces this with a proper result card */}
+        {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
       </main>
 
       <footer role="status">{footer}</footer>
