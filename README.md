@@ -15,3 +15,4 @@ Frontend: cd frontend, npm install, npm run dev
 - Verify the bundle: python check_bundle.py (needs only numpy). The full 655-patient
   comparison runs only if outputs/test_predictions.csv exists (not committed).
 - Retrain: python train.py (needs the GSE96058 files, which are not committed).
+- The API rejects values below -3.322, which are impossible on this scale. It cannot catch every wrong scale: for example log2(FPKM+1) data mostly passes.
