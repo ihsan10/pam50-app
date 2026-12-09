@@ -54,3 +54,19 @@ export function predict(values: PredictRequest['values']): Promise<PredictRespon
     body: JSON.stringify({ values }),
   })
 }
+
+// Demo files are static CSVs served from public/demo. The dev server answers a missing
+// file with the HTML page instead of a 404, so an answer that starts with "<" is a miss.
+export async function getDemo(key: string): Promise<string> {
+  let res: Response
+  try {
+    res = await fetch(`/demo/demo-${key}.csv`)
+  } catch {
+    throw new ApiError(0, 'Could not reach the server')
+  }
+  const text = res.ok ? await res.text() : ''
+  if (!res.ok || text.trimStart().startsWith('<')) {
+    throw new ApiError(404, 'The demo file could not be found.')
+  }
+  return text
+}
