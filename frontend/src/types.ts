@@ -1,0 +1,27 @@
+export interface ModelInfo {
+  version: string
+  model_type: string
+  classes: string[]
+  genes: string[]
+  input_scale: string
+  uncertain_below: number
+  metrics: {
+    macro_f1: number
+    balanced_accuracy: number
+    per_subtype_recall: Record<string, number>
+  }
+  trained_on: string
+  n_train: number
+  n_test: number
+  label_note: string
+}
+
+export interface PredictRequest {
+  values: Record<string, number>
+}
+
+export interface PredictResponse {
+  subtype: string
+  probabilities: Record<string, number>
+  uncertain: boolean
+}
