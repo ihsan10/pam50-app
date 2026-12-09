@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getModel } from './api'
+import ResultCard from './ResultCard'
 import Upload from './Upload'
 import type { ModelInfo, PredictResponse } from './types'
 
@@ -34,8 +35,7 @@ function App() {
 
       <main>
         {model && <Upload genes={model.genes} onResult={setResult} />}
-        {/* temporary: ticket #13 replaces this with a proper result card */}
-        {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
+        {result && model && <ResultCard result={result} model={model} />}
       </main>
 
       <footer role="status">{footer}</footer>
