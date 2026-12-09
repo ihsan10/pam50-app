@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { ApiError, predict } from './api'
+import { predict } from './api'
 import { parseSample } from './csv'
 import type { ParseResult } from './csv'
+import ErrorNotice from './ErrorNotice'
+import { describeError } from './errors'
+import type { ErrorView } from './errors'
 import type { PredictResponse } from './types'
 
 const MAX_BYTES = 5 * 1024 * 1024
@@ -16,12 +19,13 @@ function Upload({ genes, onResult }: Props) {
   const [fileName, setFileName] = useState('')
   const [parsed, setParsed] = useState<ParseResult | null>(null)
   const [running, setRunning] = useState(false)
-  const [apiError, setApiError] = useState('')
+  const [slow, setSlow] = useState(false)
+  const [error, setError] = useState<ErrorView | null>(null)
 
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    setApiError('')
+    setError(null)
     setFileName(file.name)
     if (file.size > MAX_BYTES) {
       setParsed({ ok: false, error: 'The file is larger than 5 MB.' })
@@ -33,12 +37,16 @@ function Upload({ genes, onResult }: Props) {
   async function run() {
     if (!parsed || !parsed.ok) return
     setRunning(true)
-    setApiError('')
+    setError(null)
+    // after 5 seconds, tell the user the server may still be starting up
+    const timer = window.setTimeout(() => setSlow(true), 5000)
     try {
       onResult(await predict(parsed.values))
     } catch (e) {
-      setApiError(e instanceof ApiError ? e.message : 'Something unexpected went wrong.')
+      setError(describeError(e))
     } finally {
+      window.clearTimeout(timer)
+      setSlow(false)
       setRunning(false)
     }
   }
@@ -80,11 +88,11 @@ function Upload({ genes, onResult }: Props) {
         {running ? 'Analysing...' : 'Run analysis'}
       </button>
 
-      {apiError && (
-        <p className="error" role="alert">
-          {apiError}
-        </p>
+      {running && slow && (
+        <p role="status">The server may be waking up. This can take up to a minute.</p>
       )}
+
+      {error && <ErrorNotice message={error.message} onRetry={error.retry ? run : undefined} />}
     </section>
   )
 }

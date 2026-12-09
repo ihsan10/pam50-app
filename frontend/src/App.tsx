@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getModel } from './api'
+import ErrorNotice from './ErrorNotice'
 import ResultCard from './ResultCard'
 import Upload from './Upload'
 import type { ModelInfo, PredictResponse } from './types'
@@ -8,12 +9,18 @@ function App() {
   const [model, setModel] = useState<ModelInfo | null>(null)
   const [failed, setFailed] = useState(false)
   const [result, setResult] = useState<PredictResponse | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     getModel()
       .then(setModel)
       .catch(() => setFailed(true))
-  }, [])
+  }, [attempt])
+
+  function retry() {
+    setFailed(false)
+    setAttempt((n) => n + 1)
+  }
 
   let footer = 'Loading model information...'
   if (model) {
@@ -34,6 +41,12 @@ function App() {
       </p>
 
       <main>
+        {failed && (
+          <ErrorNotice
+            message="Could not reach the server. Check that it is running and that you are online."
+            onRetry={retry}
+          />
+        )}
         {model && <Upload genes={model.genes} onResult={setResult} />}
         {result && model && <ResultCard result={result} model={model} />}
       </main>
