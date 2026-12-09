@@ -54,8 +54,47 @@ button {
   font: inherit;
 }
 
-pre {
-  padding: 12px;
+.result {
+  margin-top: 24px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+
+.bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: 70px 1fr 56px;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.bar-track {
+  display: block;
+  height: 14px;
   background: #eee;
-  overflow-x: auto;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+}
+
+.bar-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  font-size: 0.85rem;
+  color: #555;
 }
