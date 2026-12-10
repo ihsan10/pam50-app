@@ -1,0 +1,18 @@
+# Render Blueprint: describes the backend service so it can be created in one step.
+# Render reads this file from the repository root. See docs/deploy.md.
+services:
+  - type: web
+    name: pam50-api
+    runtime: python
+    plan: free
+    # The repository root is the working directory, because the API reads ../model_bundle.
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.11
+      # Address of the frontend (for example https://pam50-app.onrender.com).
+      # Render asks for this value when the Blueprint is created.
+      - key: PAM50_ORIGINS
+        sync: false
