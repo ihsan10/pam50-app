@@ -29,7 +29,7 @@ def mean_sample():
 
 def test_valid_sample():
     r = client.post("/api/predict", json={"values": mean_sample()})
-    assert r.status_code == 200
+    assert r.status_code == 201
     body = r.json()
     assert body["subtype"] in model.CLASSES
     assert abs(sum(body["probabilities"].values()) - 1) < 1e-9
