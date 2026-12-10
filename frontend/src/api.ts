@@ -24,6 +24,13 @@ function messageFrom(detail: unknown): string | undefined {
   return undefined
 }
 
+// In production the API lives at another address. VITE_API_URL is read when the app is
+// built; when it is empty, calls stay relative ("/api/...") and go through the dev proxy.
+function apiUrl(path: string): string {
+  const base = (import.meta.env.VITE_API_URL as string | undefined) ?? ''
+  return `${base.replace(/\/+$/, '')}${path}`
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
@@ -44,11 +51,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function getModel(): Promise<ModelInfo> {
-  return request<ModelInfo>('/api/model')
+  return request<ModelInfo>(apiUrl('/api/model'))
 }
 
 export function predict(values: PredictRequest['values']): Promise<PredictResponse> {
-  return request<PredictResponse>('/api/predict', {
+  return request<PredictResponse>(apiUrl('/api/predict'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ values }),
