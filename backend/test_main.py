@@ -1,8 +1,11 @@
 from fastapi.testclient import TestClient
 
-import model
+import importlib
 import math
-from main import app
+
+import main
+import model
+from main import app, parse_origins
 
 client = TestClient(app)
 
@@ -75,3 +78,27 @@ def test_model_info():
     assert body["uncertain_below"] == model.meta["uncertain_below"]
     for secret in ("coef", "intercept", "mean", "scale"):
         assert secret not in body
+
+
+def test_parse_origins():
+    assert parse_origins("") == []
+    assert parse_origins(" https://a.com/ , https://b.com,, ") == ["https://a.com", "https://b.com"]
+
+
+def test_cors_only_for_listed_origins(monkeypatch):
+    monkeypatch.setenv("PAM50_ORIGINS", "https://pam50.example.com/")
+    reloaded = importlib.reload(main)
+    try:
+        c = TestClient(reloaded.app)
+        ok = c.get("/api/health", headers={"Origin": "https://pam50.example.com"})
+        assert ok.headers["access-control-allow-origin"] == "https://pam50.example.com"
+        bad = c.get("/api/health", headers={"Origin": "https://evil.example.com"})
+        assert "access-control-allow-origin" not in bad.headers
+    finally:
+        monkeypatch.delenv("PAM50_ORIGINS")
+        importlib.reload(reloaded)
+
+
+def test_no_cors_headers_by_default():
+    r = client.get("/api/health", headers={"Origin": "https://pam50.example.com"})
+    assert "access-control-allow-origin" not in r.headers

@@ -1,6 +1,8 @@
 import math
+import os
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from model import FLOOR, GENES, INPUT_SCALE, meta, predict
@@ -11,7 +13,23 @@ PUBLIC_FIELDS = [
     "metrics", "trained_on", "n_train", "n_test", "label_note",
 ]
 
+
+
+def parse_origins(raw: str) -> list[str]:
+    """'https://a.com, https://b.com/' -> ['https://a.com', 'https://b.com'] (browsers send no trailing slash)."""
+    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+
+
 app = FastAPI()
+
+# Sites that may call this API from a browser. Empty (the default) means none:
+# locally the Vite dev proxy makes the calls look like they come from the same site.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=parse_origins(os.environ.get("PAM50_ORIGINS", "")),
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 
 class PredictRequest(BaseModel):
