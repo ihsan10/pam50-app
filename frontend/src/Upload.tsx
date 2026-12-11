@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { getDemo, predict } from './api'
+import { DEMOS } from './demoParam'
 import { parseSample } from './csv'
 import type { ParseResult } from './csv'
 import ErrorNotice from './ErrorNotice'
@@ -10,18 +11,13 @@ import type { PredictResponse } from './types'
 
 const MAX_BYTES = 5 * 1024 * 1024
 
-const DEMOS = [
-  { key: 'basal', label: 'Basal' },
-  { key: 'luma', label: 'LumA' },
-  { key: 'her2', label: 'Her2' },
-]
-
 interface Props {
   genes: string[]
   onResult: (result: PredictResponse) => void
+  autoDemo?: string | null
 }
 
-function Upload({ genes, onResult }: Props) {
+function Upload({ genes, onResult, autoDemo = null }: Props) {
   const [fileName, setFileName] = useState('')
   const [parsed, setParsed] = useState<ParseResult | null>(null)
   const [running, setRunning] = useState(false)
@@ -75,6 +71,15 @@ function Upload({ genes, onResult }: Props) {
     setParsed(result)
     if (result.ok && result.missing.length === 0) await analyse(result.values)
   }
+
+  // run the demo from ?demo=... once; the ref stops a second run in React strict mode
+  const autoRan = useRef(false)
+  useEffect(() => {
+    if (!autoDemo || autoRan.current) return
+    autoRan.current = true
+    void Promise.resolve().then(() => loadDemo(autoDemo))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on arrival
+  }, [autoDemo])
 
   const canRun = parsed !== null && parsed.ok && parsed.missing.length === 0
 
