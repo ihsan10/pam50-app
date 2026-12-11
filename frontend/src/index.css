@@ -98,3 +98,45 @@ button {
   font-size: 0.85rem;
   color: #555;
 }
+nav {
+  display: flex;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+nav a {
+  padding: 4px 0;
+  color: #1c1c24;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+nav a:hover,
+nav a:focus-visible {
+  border-bottom-color: #888;
+}
+
+nav a[aria-current='page'] {
+  font-weight: 700;
+  border-bottom-color: #1c1c24;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+}
+
+.button {
+  display: inline-block;
+  padding: 8px 16px;
+  color: #fff;
+  background: #1c1c24;
+  border-radius: 4px;
+  text-decoration: none;
+}
+
+.button:focus-visible,
+nav a:focus-visible {
+  outline: 3px solid #0072b2;
+  outline-offset: 2px;
+}

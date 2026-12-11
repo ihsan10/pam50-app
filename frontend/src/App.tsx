@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Outlet } from 'react-router'
 import { getModel } from './api'
 import ErrorNotice from './ErrorNotice'
-import ResultCard from './ResultCard'
-import Upload from './Upload'
+import Nav from './Nav'
+import type { AppContext } from './appContext'
 import type { ModelInfo, PredictResponse } from './types'
 
 function App() {
@@ -22,6 +23,8 @@ function App() {
     setAttempt((n) => n + 1)
   }
 
+  const context: AppContext = { model, result, setResult }
+
   let footer = 'Loading model information...'
   if (model) {
     footer = `Model v${model.version} (${model.model_type}) · expects ${model.input_scale}`
@@ -36,6 +39,8 @@ function App() {
         <p>Predict the PAM50 breast cancer subtype from the expression of 50 genes.</p>
       </header>
 
+      <Nav />
+
       <p className="disclaimer">
         Research use only. Agreement with the PAM50 algorithm, not a diagnosis.
       </p>
@@ -47,8 +52,7 @@ function App() {
             onRetry={retry}
           />
         )}
-        {model && <Upload genes={model.genes} onResult={setResult} />}
-        {result && model && <ResultCard result={result} model={model} />}
+        <Outlet context={context} />
       </main>
 
       <footer role="status">{footer}</footer>
