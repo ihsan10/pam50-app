@@ -29,7 +29,7 @@ The scope is **not** to be reduced: milestone "v1.0 release" (due Dec 16) and mi
   the page shows a "server may be waking up" message). Settings `VITE_API_URL` (frontend, build time) and `PAM50_ORIGINS` (backend, CORS).
 
 ## Repo map
-- `backend/main.py` endpoints (`/api/health`, `/api/model`, `/api/predict`); `backend/model.py` loads the bundle; `backend/test_*.py`
+- `backend/main.py` endpoints (`/api/health`, `/api/model`, `/api/predict`, `/api/explain`); `backend/model.py` loads the bundle; `backend/test_*.py`
 - `frontend/src/`: `api.ts` (the only place that calls fetch), `csv.ts` (parser), `errors.ts`, `ErrorNotice.tsx`, `Upload.tsx`,
   `ResultCard.tsx`, `confidence.ts`, `types.ts`, `App.tsx`; demo files in `frontend/public/demo/`
 - `model_bundle/`, `scripts/make_demo_samples.py`, `train.py`, `check_bundle.py` (training needs local data that is not in the repo)

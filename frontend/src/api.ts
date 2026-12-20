@@ -1,4 +1,4 @@
-import type { ModelInfo, PredictRequest, PredictResponse } from './types'
+import type { ExplainResponse, ModelInfo, PredictRequest, PredictResponse } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -56,6 +56,14 @@ export function getModel(): Promise<ModelInfo> {
 
 export function predict(values: PredictRequest['values']): Promise<PredictResponse> {
   return request<PredictResponse>(apiUrl('/api/predict'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values }),
+  })
+}
+
+export function explain(values: PredictRequest['values']): Promise<ExplainResponse> {
+  return request<ExplainResponse>(apiUrl('/api/explain'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ values }),

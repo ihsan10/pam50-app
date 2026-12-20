@@ -25,3 +25,15 @@ export interface PredictResponse {
   probabilities: Record<string, number>
   uncertain: boolean
 }
+
+export interface GeneContribution {
+  gene: string
+  contribution: number
+  value: number
+  training_mean: number
+}
+
+export interface ExplainResponse {
+  subtype: string
+  genes: GeneContribution[]
+}

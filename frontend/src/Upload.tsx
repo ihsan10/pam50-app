@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { getDemo, predict } from './api'
+import { explain, getDemo, predict } from './api'
 import { DEMOS } from './demoParam'
 import { parseSample } from './csv'
 import type { ParseResult } from './csv'
 import ErrorNotice from './ErrorNotice'
 import { describeError } from './errors'
 import type { ErrorView } from './errors'
-import type { PredictResponse } from './types'
+import type { ExplainResponse, PredictResponse } from './types'
 
 const MAX_BYTES = 5 * 1024 * 1024
 
 interface Props {
   genes: string[]
-  onResult: (result: PredictResponse) => void
+  onResult: (result: PredictResponse, evidence: ExplainResponse | null) => void
   autoDemo?: string | null
 }
 
@@ -42,7 +42,18 @@ function Upload({ genes, onResult, autoDemo = null }: Props) {
     // after 5 seconds, tell the user the server may still be starting up
     const timer = window.setTimeout(() => setSlow(true), 5000)
     try {
-      onResult(await predict(values))
+      const result = await predict(values)
+      // No evidence is shown for an uncertain result (no subtype is reported), and if the
+      // evidence call fails the result is still useful on its own.
+      let evidence: ExplainResponse | null = null
+      if (!result.uncertain) {
+        try {
+          evidence = await explain(values)
+        } catch {
+          // leave the evidence out
+        }
+      }
+      onResult(result, evidence)
     } catch (e) {
       setError(describeError(e))
     } finally {
