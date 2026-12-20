@@ -16,6 +16,21 @@ The page and the API have different addresses. Two settings connect them:
 
 Leave both empty for local work: the Vite dev proxy handles it.
 
+## Backend without a card: SnapDeploy (Docker image)
+Render asked some accounts for a card even on the free plan. As an alternative the backend can run as a Docker image on SnapDeploy, which needs no card and no access to your repositories.
+
+1. Merge the PR that adds the `Dockerfile` and `.github/workflows/publish-image.yml`. The workflow then builds the image on GitHub and publishes it as `ghcr.io/ihsan10/pam50-api`. Watch it under the repo's **Actions** tab ("Publish backend image"); it must finish green.
+2. The first publish creates a **private** package. On GitHub open your profile, **Packages**, `pam50-api`, **Package settings**, and change the visibility to **Public**. SnapDeploy can only pull public images.
+3. In SnapDeploy choose **New container**, then the public Docker image option, and enter `ghcr.io/ihsan10/pam50-api:latest`. The port is `8000` (the image declares it). Menu names may differ a little from this text.
+4. Open `https://<your-container>.containers.snapdeploy.app/api/health` and then `/api/model`. Expect `{"status":"ok"}` and version `2.0.0` with 50 genes.
+5. Later, set `PAM50_ORIGINS` on the container to the frontend's address (see the settings table above).
+
+Notes:
+- SnapDeploy runs on arm64, so the workflow builds on an arm64 runner. An image built for another CPU type fails at start.
+- After a new image is published, redeploy the container in SnapDeploy to pick it up.
+- Free containers sleep after 15 minutes without visitors. A browser visit wakes them; scripts and uptime monitors do not.
+- Run the image locally with `docker build -t pam50-api .` and `docker run -p 8000:8000 pam50-api`, then open `http://localhost:8000/api/health`.
+
 ## What the free plan means
 - A free web service **goes to sleep after 15 minutes without traffic** and takes up to about a minute to wake up on the next request. The page says "The server may be waking up" while it waits.
 - Each account gets 750 free instance hours per month, which is enough for one service.
