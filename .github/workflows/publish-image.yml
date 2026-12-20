@@ -1,0 +1,30 @@
+# Builds the backend image and publishes it to GitHub Container Registry.
+# Runs on an arm64 runner because SnapDeploy runs containers on arm64.
+name: Publish backend image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - backend/**
+      - model_bundle/**
+      - Dockerfile
+      - .github/workflows/publish-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build
+        run: |
+          docker build -t ghcr.io/ihsan10/pam50-api:latest -t ghcr.io/ihsan10/pam50-api:${{ github.sha }} .
+      - name: Push
+        run: docker push --all-tags ghcr.io/ihsan10/pam50-api
