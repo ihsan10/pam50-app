@@ -245,3 +245,74 @@ nav a:focus-visible {
 .learn-links li {
   margin: 10px 0;
 }
+
+/* Print / save as PDF: the result, its evidence, the disclaimer and the model version, on one page. */
+@media print {
+  @page {
+    margin: 1.2cm;
+  }
+
+  body {
+    background: #fff;
+    font-size: 10pt;
+    line-height: 1.35;
+  }
+
+  .page {
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+  }
+
+  header {
+    padding-top: 0;
+  }
+
+  h1 {
+    font-size: 16pt;
+  }
+
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  .result {
+    margin-top: 8px;
+    padding: 8px;
+    break-inside: avoid;
+  }
+
+  .result h2 {
+    margin: 0 0 4px;
+    font-size: 13pt;
+  }
+
+  .result h3 {
+    margin: 8px 0 2px;
+    font-size: 10.5pt;
+  }
+
+  .result p,
+  .result li {
+    margin-top: 2px;
+    margin-bottom: 2px;
+  }
+
+  .bars li {
+    margin: 2px 0;
+  }
+
+  .pushes li {
+    margin: 4px 0;
+  }
+
+  .bar-fill,
+  .push-fill,
+  .push-track,
+  .bar-track,
+  .bands li.current {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

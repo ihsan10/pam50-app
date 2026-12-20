@@ -24,7 +24,7 @@ function LearnMoreSection({ subtype }: { subtype: string | null }) {
   const subtypeLinks = subtype ? (SUBTYPE_LINKS[subtype] ?? []) : []
 
   return (
-    <section className="result learn-more">
+    <section className="result learn-more no-print">
       <h2>Learn more</h2>
       <p>
         These are published research papers and a dataset page. They explain the science and are

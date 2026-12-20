@@ -95,7 +95,7 @@ function Upload({ genes, onResult, autoDemo = null }: Props) {
   const canRun = parsed !== null && parsed.ok && parsed.missing.length === 0
 
   return (
-    <section>
+    <section className="no-print">
       <h2>Add your data</h2>
       <p>
         Upload a .csv file with <strong>one sample</strong> on the log2(FPKM+0.1) scale. Either one

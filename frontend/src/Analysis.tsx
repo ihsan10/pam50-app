@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router'
 import { useAppContext } from './appContext'
 import { readDemoParam } from './demoParam'
+import Downloads from './Downloads'
 import Evidence from './Evidence'
 import LearnMoreSection from './LearnMoreSection'
 import Reliability from './Reliability'
@@ -19,6 +20,7 @@ function Analysis() {
       {result && evidence && !result.uncertain && <Evidence evidence={evidence} />}
       {result && model && <Reliability result={result} model={model} />}
       {result && <LearnMoreSection subtype={result.uncertain ? null : result.subtype} />}
+      {result && model && <Downloads result={result} model={model} />}
     </>
   )
 }
