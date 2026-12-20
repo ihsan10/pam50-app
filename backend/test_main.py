@@ -2,6 +2,10 @@ from fastapi.testclient import TestClient
 
 import importlib
 import math
+import sys
+from pathlib import Path
+
+import numpy as np
 
 import main
 import model
@@ -102,3 +106,74 @@ def test_cors_only_for_listed_origins(monkeypatch):
 def test_no_cors_headers_by_default():
     r = client.get("/api/health", headers={"Origin": "https://pam50.example.com"})
     assert "access-control-allow-origin" not in r.headers
+
+
+# ---- /api/explain -------------------------------------------------------------------------
+
+def varied_sample():
+    # a reproducible sample away from the mean (at the mean every contribution would be 0)
+    rng = np.random.default_rng(0)
+    x = model.mean + rng.normal(0, 1.5, len(model.GENES)) * model.scale
+    return dict(zip(model.GENES, np.maximum(x, model.FLOOR).tolist()))
+
+
+def test_explain_returns_top_ten_genes_with_their_numbers():
+    values = varied_sample()
+    r = client.post("/api/explain", json={"values": values})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["subtype"] == client.post("/api/predict", json={"values": values}).json()["subtype"]
+    assert len(body["genes"]) == 10
+    sizes = [abs(g["contribution"]) for g in body["genes"]]
+    assert sizes == sorted(sizes, reverse=True)
+    for g in body["genes"]:
+        i = model.GENES.index(g["gene"])
+        assert g["value"] == values[g["gene"]]
+        assert g["training_mean"] == model.mean[i]
+
+
+def test_explain_matches_check_bundle():
+    # the "genes that pushed hardest" list printed by check_bundle.py (it prints the top 5)
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import check_bundle
+
+    p, meta = check_bundle.load_bundle(model.BUNDLE)
+    values = varied_sample()
+    expected = check_bundle.predict_one(p, meta, values)
+    body = client.post("/api/explain", json={"values": values}).json()
+    assert body["subtype"] == expected["predicted"]
+    got = [(g["gene"], g["contribution"]) for g in body["genes"][:5]]
+    assert [name for name, _ in got] == [name for name, _ in expected["drivers"]]
+    for (_, a), (_, b) in zip(got, expected["drivers"]):
+        assert abs(a - b) < 1e-9
+
+
+def explain_and_predict_agree(values):
+    a = client.post("/api/explain", json={"values": values})
+    b = client.post("/api/predict", json={"values": values})
+    assert a.status_code == b.status_code == 422
+    assert a.json() == b.json()
+
+
+def test_explain_rejects_missing_gene_like_predict():
+    values = mean_sample()
+    del values["ESR1"]
+    explain_and_predict_agree(values)
+
+
+def test_explain_rejects_wrong_scale_like_predict():
+    values = mean_sample()
+    values["ESR1"] = -5
+    explain_and_predict_agree(values)
+
+
+def test_explain_rejects_non_numeric_like_predict():
+    values = mean_sample()
+    values["ESR1"] = "abc"
+    explain_and_predict_agree(values)
+
+
+def test_explain_rejects_infinite_like_predict():
+    values = mean_sample()
+    values["MKI67"] = "inf"
+    explain_and_predict_agree(values)

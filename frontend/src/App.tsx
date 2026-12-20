@@ -4,12 +4,13 @@ import { getModel } from './api'
 import ErrorNotice from './ErrorNotice'
 import Nav from './Nav'
 import type { AppContext } from './appContext'
-import type { ModelInfo, PredictResponse } from './types'
+import type { ExplainResponse, ModelInfo, PredictResponse } from './types'
 
 function App() {
   const [model, setModel] = useState<ModelInfo | null>(null)
   const [failed, setFailed] = useState(false)
-  const [result, setResult] = useState<PredictResponse | null>(null)
+  const [result, setResultState] = useState<PredictResponse | null>(null)
+  const [evidence, setEvidence] = useState<ExplainResponse | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -23,7 +24,13 @@ function App() {
     setAttempt((n) => n + 1)
   }
 
-  const context: AppContext = { model, result, setResult }
+  // the result and its evidence always change together, so a new result never shows old evidence
+  function setResult(next: PredictResponse, nextEvidence: ExplainResponse | null) {
+    setResultState(next)
+    setEvidence(nextEvidence)
+  }
+
+  const context: AppContext = { model, result, evidence, setResult }
 
   let footer = 'Loading model information...'
   if (model) {

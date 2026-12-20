@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from model import FLOOR, GENES, INPUT_SCALE, meta, predict
+from model import FLOOR, GENES, INPUT_SCALE, explain, meta, predict
 
 TOLERANCE = 1e-4
 PUBLIC_FIELDS = [
@@ -45,22 +45,22 @@ def model_info():
     return {k: meta[k] for k in PUBLIC_FIELDS}
 
 
-@app.post("/api/predict")
-def predict_sample(req: PredictRequest):
-    missing = [g for g in GENES if g not in req.values]
+def validate_values(values: dict[str, float]) -> None:
+    """The input checks shared by /api/predict and /api/explain. Order: missing, non-finite, too low."""
+    missing = [g for g in GENES if g not in values]
     if missing:
         raise HTTPException(
             status_code=422,
             detail={"message": f"Missing genes: {', '.join(missing)}", "missing_genes": missing},
         )
-    not_finite = [g for g in GENES if not math.isfinite(req.values[g])]
+    not_finite = [g for g in GENES if not math.isfinite(values[g])]
     if not_finite:
         raise HTTPException(
             status_code=422,
             detail={"message": f"Non-finite values for: {', '.join(not_finite)}"},
         )
-    
-    too_low = [g for g in GENES if req.values[g] < FLOOR - TOLERANCE]
+
+    too_low = [g for g in GENES if values[g] < FLOOR - TOLERANCE]
     if too_low:
         raise HTTPException(
             status_code=422,
@@ -72,4 +72,15 @@ def predict_sample(req: PredictRequest):
                 "genes": too_low,
             },
         )
+
+
+@app.post("/api/predict")
+def predict_sample(req: PredictRequest):
+    validate_values(req.values)
     return predict(req.values)
+
+
+@app.post("/api/explain")
+def explain_sample(req: PredictRequest):
+    validate_values(req.values)
+    return explain(req.values)
