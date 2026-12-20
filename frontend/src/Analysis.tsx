@@ -2,6 +2,7 @@ import { useLocation } from 'react-router'
 import { useAppContext } from './appContext'
 import { readDemoParam } from './demoParam'
 import Evidence from './Evidence'
+import Reliability from './Reliability'
 import ResultCard from './ResultCard'
 import Upload from './Upload'
 
@@ -15,6 +16,7 @@ function Analysis() {
       {model && <Upload genes={model.genes} onResult={setResult} autoDemo={demo} />}
       {result && model && <ResultCard result={result} model={model} />}
       {result && evidence && !result.uncertain && <Evidence evidence={evidence} />}
+      {result && model && <Reliability result={result} model={model} />}
     </>
   )
 }
