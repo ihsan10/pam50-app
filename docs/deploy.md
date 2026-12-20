@@ -60,6 +60,17 @@ Then go back to the backend service, **Environment**, and set `PAM50_ORIGINS` to
 
 Once the app has several pages (the routing ticket), add a rewrite rule to the static site under **Redirects/Rewrites**: source `/*`, destination `/index.html`, action **Rewrite**. Without it, opening `/method` directly gives a "not found" page.
 
+## Part 2b: the frontend on Netlify (no card, no GitHub access)
+An alternative to the Render Static Site above. The page is built on your computer and the finished `dist` folder is uploaded by drag and drop.
+
+1. In `frontend`, create a file named `.env.production.local` with one line: `VITE_API_URL=https://<your-backend-address>` (no path, no trailing slash). Files ending in `.local` are ignored by Git, so this stays on your computer.
+2. In the `frontend` folder run `npm ci` and then `npm run build`. This creates `frontend/dist`.
+3. Open `app.netlify.com/drop`, sign in (email is fine) and drag the `dist` folder onto the page. Netlify answers with an address ending in `netlify.app`.
+4. Set `PAM50_ORIGINS` on the backend to that address (`https://...netlify.app`, no path, no trailing slash) and restart or redeploy the backend.
+5. Open the Netlify address, click **Try demo data** and check that a result appears. Then open `<address>/method` directly: it must show the page, not "not found" (the file `frontend/public/_redirects` makes that work).
+
+To publish a change, rebuild and drag the new `dist` folder onto the project's **Production deploys** area.
+
 ## Measuring the wake-up time
 1. Wait at least 20 minutes without opening the backend.
 2. Time the first request. PowerShell: `Measure-Command { Invoke-WebRequest https://<your-service>.onrender.com/api/health }`. Mac/Linux: `curl -w "%{time_total}\n" -s -o /dev/null https://<your-service>.onrender.com/api/health`.
