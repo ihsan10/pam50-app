@@ -56,8 +56,8 @@ describe('ModelCard numbers come from the data', () => {
     }
   })
 
-  it('has no digit in its text except the ones from the data (and the name PAM50)', () => {
-    let text = html(modelA).replace(/<[^>]*>/g, ' ').replace(/PAM50/g, '')
+  it('has no digit in its text except the ones from the data (and the names PAM50 and F1)', () => {
+    let text = html(modelA).replace(/<[^>]*>/g, ' ').replace(/PAM50|F1/g, '')
     const fromData = [
       '7.3.1', 'log2(X+0.4)', 'cohort ZZ-9 (made up, 2031)', 'Made-up label note 8.', '0.812', '0.834',
       '0.711', '0.722', '0.733', '1,234', '567', '0.61', 'Her2', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', '7', '3',
