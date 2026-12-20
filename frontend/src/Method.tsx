@@ -1,8 +1,13 @@
+import { useAppContext } from './appContext'
+import ModelCard from './ModelCard'
+
 function Method() {
+  const { model } = useAppContext()
+
   return (
     <section>
       <h2>Method</h2>
-      <p>The model card arrives with issue #32. This page is a placeholder so the address works.</p>
+      {model ? <ModelCard model={model} /> : <p>Model information is not available yet.</p>}
     </section>
   )
 }

@@ -22,8 +22,10 @@ describe('routes', () => {
     expect(out).not.toContain('What this tool does')
   })
 
-  it('renders the Method placeholder at /method', () => {
-    expect(page('/method')).toContain('issue #32')
+  it('renders the Method page at /method (the model card needs the loaded model)', () => {
+    const out = page('/method')
+    expect(out).toContain('<h2>Method</h2>')
+    expect(out).toContain('Model information is not available yet.')
   })
 
   it('has a navigation with three links and marks the current page', () => {

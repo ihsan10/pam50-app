@@ -194,3 +194,29 @@ nav a:focus-visible {
   grid-column: 2;
   font-size: 0.9rem;
 }
+
+.method {
+  overflow-wrap: anywhere;
+}
+
+.method h3 {
+  margin-top: 24px;
+}
+
+.method table {
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 360px;
+}
+
+.method th,
+.method td {
+  padding: 4px 8px;
+  text-align: left;
+  border-bottom: 1px solid #ddd;
+}
+
+.method td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
