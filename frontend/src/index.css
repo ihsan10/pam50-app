@@ -237,3 +237,11 @@ nav a:focus-visible {
   border-left-color: #1c1c24;
   background: #f4f4f7;
 }
+
+.learn-more {
+  overflow-wrap: anywhere;
+}
+
+.learn-links li {
+  margin: 10px 0;
+}
