@@ -1,4 +1,10 @@
-import type { ExplainResponse, ModelInfo, PredictRequest, PredictResponse } from './types'
+import type {
+  BatchResponse,
+  ExplainResponse,
+  ModelInfo,
+  PredictRequest,
+  PredictResponse,
+} from './types'
 
 export class ApiError extends Error {
   status: number
@@ -84,4 +90,13 @@ export async function getDemo(key: string): Promise<string> {
     throw new ApiError(404, 'The demo file could not be found.')
   }
   return text
+}
+export function predictBatch(
+  samples: { name: string; values: Record<string, number> }[],
+): Promise<BatchResponse> {
+  return request<BatchResponse>(apiUrl('/api/batch'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ samples }),
+  })
 }

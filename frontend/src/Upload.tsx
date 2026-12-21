@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { explain, getDemo, predict } from './api'
+import { explain, getDemo, predict, predictBatch } from './api'
+import { looksLikeBatch, mergeBatch, parseBatch } from './batch'
+import type { BatchEntry, BatchParse } from './batch'
 import { DEMOS } from './demoParam'
 import { parseSample } from './csv'
 import type { ParseResult } from './csv'
@@ -15,11 +17,13 @@ interface Props {
   genes: string[]
   onResult: (result: PredictResponse, evidence: ExplainResponse | null) => void
   autoDemo?: string | null
+  onBatch?: (entries: BatchEntry[] | null) => void
 }
 
-function Upload({ genes, onResult, autoDemo = null }: Props) {
+function Upload({ genes, onResult, autoDemo = null, onBatch }: Props) {
   const [fileName, setFileName] = useState('')
   const [parsed, setParsed] = useState<ParseResult | null>(null)
+  const [batch, setBatch] = useState<BatchParse | null>(null)
   const [running, setRunning] = useState(false)
   const [slow, setSlow] = useState(false)
   const [error, setError] = useState<ErrorView | null>(null)
@@ -33,7 +37,35 @@ function Upload({ genes, onResult, autoDemo = null }: Props) {
       setParsed({ ok: false, error: 'The file is larger than 5 MB.' })
       return
     }
-    setParsed(parseSample(await file.text(), genes))
+    onBatch?.(null)
+    const text = await file.text()
+    if (looksLikeBatch(text)) {
+      setParsed(null)
+      setBatch(parseBatch(text, genes))
+    } else {
+      setBatch(null)
+      setParsed(parseSample(text, genes))
+    }
+  }
+
+  async function runBatch() {
+    if (!batch || !batch.ok) return
+    setRunning(true)
+    setError(null)
+    const timer = window.setTimeout(() => setSlow(true), 5000)
+    try {
+      const sendable = batch.rows
+        .filter((r) => r.values)
+        .map((r) => ({ name: r.name, values: r.values as Record<string, number> }))
+      const response = sendable.length > 0 ? await predictBatch(sendable) : { results: [] }
+      onBatch?.(mergeBatch(batch.rows, response))
+    } catch (e) {
+      setError(describeError(e))
+    } finally {
+      window.clearTimeout(timer)
+      setSlow(false)
+      setRunning(false)
+    }
   }
 
   async function analyse(values: Record<string, number>) {
@@ -92,6 +124,7 @@ function Upload({ genes, onResult, autoDemo = null }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on arrival
   }, [autoDemo])
 
+  const canRunBatch = batch !== null && batch.ok
   const canRun = parsed !== null && parsed.ok && parsed.missing.length === 0
 
   return (
@@ -100,6 +133,8 @@ function Upload({ genes, onResult, autoDemo = null }: Props) {
       <p>
         Upload a .csv file with <strong>one sample</strong> on the log2(FPKM+0.1) scale. Either one
         header row of gene names and one row of values, or two columns named gene and value.
+        To check several samples (up to 200), use one row per sample; a first column that is not a
+        gene holds the sample names.
       </p>
       <label htmlFor="sample-file" className="field-label">
         Sample file (.csv)
@@ -125,6 +160,20 @@ function Upload({ genes, onResult, autoDemo = null }: Props) {
         </p>
       )}
 
+      {batch && !batch.ok && (
+        <p className="error" role="alert">
+          {batch.error}
+        </p>
+      )}
+
+      {batch && batch.ok && (
+        <p>
+          {fileName}: {batch.rows.length} samples read, {batch.rows.filter((r) => !r.values).length}{' '}
+          blocked. Each sample is checked on its own.
+          {batch.extra.length > 0 && ` ${batch.extra.length} other column(s) will be ignored.`}
+        </p>
+      )}
+
       {parsed && parsed.ok && (
         <div>
           <p>
@@ -141,7 +190,7 @@ function Upload({ genes, onResult, autoDemo = null }: Props) {
         </div>
       )}
 
-      <button onClick={run} disabled={!canRun || running}>
+      <button onClick={batch ? runBatch : run} disabled={!(batch ? canRunBatch : canRun) || running}>
         {running ? 'Analysing...' : 'Run analysis'}
       </button>
 
