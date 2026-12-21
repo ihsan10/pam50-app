@@ -37,3 +37,10 @@ export interface ExplainResponse {
   subtype: string
   genes: GeneContribution[]
 }
+
+export interface BatchResponse {
+  results: (
+    | { name: string; ok: true; result: PredictResponse }
+    | { name: string; ok: false; error: string }
+  )[]
+}

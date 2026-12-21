@@ -177,3 +177,43 @@ def test_explain_rejects_infinite_like_predict():
     values = mean_sample()
     values["MKI67"] = "inf"
     explain_and_predict_agree(values)
+
+
+def batch_sample(name, **changes):
+    values = mean_sample()
+    values.update(changes)
+    return {"name": name, "values": values}
+
+
+def test_batch_checks_each_sample_on_its_own():
+    bad = batch_sample("bad", **{model.GENES[0]: model.FLOOR - 1})
+    missing = {"name": "short", "values": {model.GENES[0]: 1.0}}
+    samples = [batch_sample("a"), bad, batch_sample("b"), missing]
+    r = client.post("/api/batch", json={"samples": samples})
+    assert r.status_code == 200
+    results = r.json()["results"]
+    assert [x["name"] for x in results] == ["a", "bad", "b", "short"]
+    assert [x["ok"] for x in results] == [True, False, True, False]
+    assert "impossible" in results[1]["error"]
+    assert "Missing genes" in results[3]["error"]
+    # a good sample in a batch gets the same answer as on its own
+    single = client.post("/api/predict", json={"values": mean_sample()}).json()
+    assert results[0]["result"] == single
+
+
+def test_batch_accepts_exactly_200_samples():
+    r = client.post("/api/batch", json={"samples": [batch_sample(f"s{i}") for i in range(200)]})
+    assert r.status_code == 200
+    assert len(r.json()["results"]) == 200
+
+
+def test_batch_rejects_the_201st_sample():
+    r = client.post("/api/batch", json={"samples": [batch_sample(f"s{i}") for i in range(201)]})
+    assert r.status_code == 422
+    assert "At most 200" in r.json()["detail"]["message"]
+
+
+def test_batch_rejects_an_empty_list():
+    r = client.post("/api/batch", json={"samples": []})
+    assert r.status_code == 422
+    assert "no samples" in r.json()["detail"]["message"]

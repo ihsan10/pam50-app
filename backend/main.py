@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from model import FLOOR, GENES, INPUT_SCALE, explain, meta, predict
 
 TOLERANCE = 1e-4
+MAX_BATCH = 200
 PUBLIC_FIELDS = [
     "version", "model_type", "classes", "genes", "input_scale", "uncertain_below",
     "metrics", "trained_on", "n_train", "n_test", "label_note",
@@ -84,3 +85,39 @@ def predict_sample(req: PredictRequest):
 def explain_sample(req: PredictRequest):
     validate_values(req.values)
     return explain(req.values)
+
+
+class BatchSample(BaseModel):
+    name: str
+    values: dict[str, float]
+
+
+class BatchRequest(BaseModel):
+    samples: list[BatchSample]
+
+
+@app.post("/api/batch")
+def predict_batch(req: BatchRequest):
+    """Up to MAX_BATCH samples. Each one is checked on its own: a bad sample gets an error
+    and the others still get their result. Same order as the request."""
+    if not req.samples:
+        raise HTTPException(status_code=422, detail={"message": "The request has no samples."})
+    if len(req.samples) > MAX_BATCH:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": (
+                    f"Too many samples: {len(req.samples)}. "
+                    f"At most {MAX_BATCH} samples can be analysed at once."
+                )
+            },
+        )
+    results = []
+    for sample in req.samples:
+        try:
+            validate_values(sample.values)
+        except HTTPException as e:
+            results.append({"name": sample.name, "ok": False, "error": e.detail["message"]})
+            continue
+        results.append({"name": sample.name, "ok": True, "result": predict(sample.values)})
+    return {"results": results}

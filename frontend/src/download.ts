@@ -28,7 +28,7 @@ export function buildResultJson(result: PredictResponse, model: ModelInfo, now: 
 }
 
 // A cell that contains a comma, a quote or a line break is wrapped in quotes, and its quotes are doubled.
-function cell(value: string): string {
+export function cell(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 
