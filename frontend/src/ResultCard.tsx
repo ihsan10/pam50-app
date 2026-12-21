@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { confidenceBand } from './confidence'
 import type { ModelInfo, PredictResponse } from './types'
 
@@ -28,11 +29,19 @@ function ResultCard({ result, model }: Props) {
   const band = confidenceBand(topProbability, result.uncertain)
   const cutoff = model.uncertain_below.toFixed(2)
 
+  // a new result moves focus to its heading, so a keyboard or screen-reader user lands on it
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [result])
+
   return (
     <section className={band === 'uncertain' ? 'result summary uncertain' : 'result summary'}>
       {band === 'uncertain' ? (
         <>
-          <h2>Uncertain: the model is not confident enough</h2>
+          <h2 tabIndex={-1} ref={headingRef}>
+            Uncertain: the model is not confident enough
+          </h2>
           <p>
             The highest probability is {topProbability.toFixed(3)}, below the cut-off of {cutoff}.
             No subtype is reported. The probabilities are shown below for reference.
@@ -40,7 +49,9 @@ function ResultCard({ result, model }: Props) {
         </>
       ) : (
         <>
-          <h2>{result.subtype}</h2>
+          <h2 tabIndex={-1} ref={headingRef}>
+            {result.subtype}
+          </h2>
           <p>
             <strong>Confidence: {band === 'high' ? 'High' : 'Moderate'}.</strong> {BAND_TEXT[band]}
           </p>

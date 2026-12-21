@@ -39,21 +39,21 @@ describe('confidenceBand', () => {
 describe('ResultCard', () => {
   it('shows a confident result with its subtype', () => {
     const out = html(result('LumA', 0.97, false))
-    expect(out).toContain('<h2>LumA</h2>')
+    expect(out).toMatch(/<h2[^>]*>LumA<\/h2>/)
     expect(out).toContain('Confidence: High')
     expect(out).not.toContain('not confident enough')
   })
 
   it('shows a moderate result', () => {
     const out = html(result('LumB', 0.8, false))
-    expect(out).toContain('<h2>LumB</h2>')
+    expect(out).toMatch(/<h2[^>]*>LumB<\/h2>/)
     expect(out).toContain('Confidence: Moderate')
   })
 
   it('does not name a subtype when uncertain, but still lists every probability', () => {
     const out = html(result('LumB', 0.5, true))
     expect(out).toContain('Uncertain: the model is not confident enough')
-    expect(out).not.toContain('<h2>LumB</h2>')
+    expect(out).not.toMatch(/<h2[^>]*>LumB<\/h2>/)
     expect(out).toContain('cut-off of 0.70')
     for (const c of model.classes) expect(out).toContain(c)
   })
