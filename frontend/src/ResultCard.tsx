@@ -29,7 +29,7 @@ function ResultCard({ result, model }: Props) {
   const cutoff = model.uncertain_below.toFixed(2)
 
   return (
-    <section className="result">
+    <section className={band === 'uncertain' ? 'result summary uncertain' : 'result summary'}>
       {band === 'uncertain' ? (
         <>
           <h2>Uncertain: the model is not confident enough</h2>

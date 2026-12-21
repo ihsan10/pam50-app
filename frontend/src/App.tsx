@@ -48,11 +48,10 @@ function App() {
 
       <Nav />
 
-      <p className="disclaimer">
-        Research use only. Agreement with the PAM50 algorithm, not a diagnosis.
-      </p>
-
       <main>
+        <p className="disclaimer">
+          Research use only. Agreement with the PAM50 algorithm, not a diagnosis.
+        </p>
         {failed && (
           <ErrorNotice
             message="Could not reach the server. Check that it is running and that you are online."
