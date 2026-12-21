@@ -1,12 +1,21 @@
-import { useEffect, useState } from 'react'
-import { Outlet } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Outlet, useLocation } from 'react-router'
 import { getModel } from './api'
 import ErrorNotice from './ErrorNotice'
 import Nav from './Nav'
 import type { AppContext } from './appContext'
 import type { ExplainResponse, ModelInfo, PredictResponse } from './types'
 
+const TITLES: Record<string, string> = {
+  '/': 'Home',
+  '/analysis': 'Analysis',
+  '/method': 'Method',
+}
+
 function App() {
+  const { pathname } = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
+  const lastPath = useRef(pathname)
   const [model, setModel] = useState<ModelInfo | null>(null)
   const [failed, setFailed] = useState(false)
   const [result, setResultState] = useState<PredictResponse | null>(null)
@@ -18,6 +27,15 @@ function App() {
       .then(setModel)
       .catch(() => setFailed(true))
   }, [attempt])
+
+  // each page gets its own title, and after a page change keyboard focus moves to the content
+  useEffect(() => {
+    document.title = `${TITLES[pathname] ?? 'Page not found'} - PAM50 subtype classifier`
+    if (lastPath.current !== pathname) {
+      lastPath.current = pathname
+      mainRef.current?.focus()
+    }
+  }, [pathname])
 
   function retry() {
     setFailed(false)
@@ -41,6 +59,9 @@ function App() {
 
   return (
     <div className="page">
+      <a className="skip-link" href="#content">
+        Skip to content
+      </a>
       <header>
         <h1>PAM50 subtype classifier</h1>
         <p>Predict the PAM50 breast cancer subtype from the expression of 50 genes.</p>
@@ -48,7 +69,7 @@ function App() {
 
       <Nav />
 
-      <main>
+      <main id="content" tabIndex={-1} ref={mainRef}>
         <p className="disclaimer">
           Research use only. Agreement with the PAM50 algorithm, not a diagnosis.
         </p>
@@ -61,7 +82,9 @@ function App() {
         <Outlet context={context} />
       </main>
 
-      <footer role="status">{footer}</footer>
+      <footer>
+        <div role="status">{footer}</div>
+      </footer>
     </div>
   )
 }

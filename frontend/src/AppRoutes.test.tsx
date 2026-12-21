@@ -42,4 +42,10 @@ describe('routes', () => {
     expect(out).toMatch(/href="\/analysis"[^>]*>Run analysis</)
     expect(out).toMatch(/href="\/analysis\?demo=luma"[^>]*>Try demo data</)
   })
+
+  it('has a skip link that points at the focusable content area', () => {
+    const out = page('/')
+    expect(out).toContain('href="#content"')
+    expect(out).toMatch(/<main id="content" tabindex="-1"/)
+  })
 })

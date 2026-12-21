@@ -101,7 +101,10 @@ function Upload({ genes, onResult, autoDemo = null }: Props) {
         Upload a .csv file with <strong>one sample</strong> on the log2(FPKM+0.1) scale. Either one
         header row of gene names and one row of values, or two columns named gene and value.
       </p>
-      <input type="file" accept=".csv,.tsv,.txt" onChange={onFile} />
+      <label htmlFor="sample-file" className="field-label">
+        Sample file (.csv)
+      </label>
+      <input id="sample-file" type="file" accept=".csv,.tsv,.txt" onChange={onFile} />
 
       <p className="demo-row">
         No file at hand? Try a demo:{' '}

@@ -36,6 +36,39 @@ body {
   outline-offset: 3px;
 }
 
+/* the content area is focused after a page change; it is not a control, so no ring */
+main:focus {
+  outline: none;
+}
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -60px;
+  z-index: 10;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 8px;
+}
+
+.field-label {
+  display: block;
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
+
+@media print {
+  .skip-link {
+    display: none;
+  }
+}
+
 a {
   color: var(--ink);
   text-decoration-thickness: 2px;
