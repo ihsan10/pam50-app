@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { explain, getDemo, predict, predictBatch } from './api'
+import { explain, getDemo, predict, predictBatch, project } from './api'
 import { looksLikeBatch, mergeBatch, parseBatch } from './batch'
 import type { BatchEntry, BatchParse } from './batch'
 import { DEMOS } from './demoParam'
@@ -9,13 +9,17 @@ import type { ParseResult } from './csv'
 import ErrorNotice from './ErrorNotice'
 import { describeError } from './errors'
 import type { ErrorView } from './errors'
-import type { ExplainResponse, PredictResponse } from './types'
+import type { ExplainResponse, PredictResponse, ProjectResponse } from './types'
 
 const MAX_BYTES = 5 * 1024 * 1024
 
 interface Props {
   genes: string[]
-  onResult: (result: PredictResponse, evidence: ExplainResponse | null) => void
+  onResult: (
+    result: PredictResponse,
+    evidence: ExplainResponse | null,
+    map: ProjectResponse | null,
+  ) => void
   autoDemo?: string | null
   onBatch?: (entries: BatchEntry[] | null) => void
 }
@@ -85,7 +89,9 @@ function Upload({ genes, onResult, autoDemo = null, onBatch }: Props) {
           // leave the evidence out
         }
       }
-      onResult(result, evidence)
+      // the map is extra too: without it the rest of the page still works
+      const map = await project(values).catch(() => null)
+      onResult(result, evidence, map)
     } catch (e) {
       setError(describeError(e))
     } finally {

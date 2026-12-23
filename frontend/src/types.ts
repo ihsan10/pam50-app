@@ -38,6 +38,13 @@ export interface ExplainResponse {
   genes: GeneContribution[]
 }
 
+export interface ProjectResponse {
+  sample: { x: number; y: number }
+  classes: string[]
+  points: [number, number, number][]
+  explained: [number, number]
+}
+
 export interface BatchResponse {
   results: (
     | { name: string; ok: true; result: PredictResponse }

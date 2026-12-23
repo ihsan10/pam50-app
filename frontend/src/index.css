@@ -406,6 +406,35 @@ input[type='file']::file-selector-button {
   font-size: 0.95rem;
 }
 
+/* ---- Sample map ---- */
+
+.sample-map > svg {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-legend svg {
+  width: 18px;
+  height: 18px;
+}
+
 /* ---- Reliability, Learn more, Method ---- */
 
 .bands {

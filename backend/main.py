@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+import projection
 from model import FLOOR, GENES, INPUT_SCALE, explain, meta, predict
 
 TOLERANCE = 1e-4
@@ -85,6 +86,14 @@ def predict_sample(req: PredictRequest):
 def explain_sample(req: PredictRequest):
     validate_values(req.values)
     return explain(req.values)
+
+
+@app.post("/api/project")
+def project_sample(req: PredictRequest):
+    validate_values(req.values)
+    if projection.reference is None:
+        raise HTTPException(status_code=404, detail={"message": "The sample map is not available."})
+    return projection.project(req.values, projection.reference)
 
 
 class BatchSample(BaseModel):
