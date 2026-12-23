@@ -1,7 +1,7 @@
 """Where a sample sits in the 2D map of reference patients.
 
 model_bundle/reference.json is written by scripts/make_reference.py from local training data.
-It holds a 2D view (LDA) of the scaled 50 genes: the centre, two directions and the reference points.
+It holds a PCA of the scaled 50 genes: the centre, two directions and the reference points.
 """
 import json
 
