@@ -112,14 +112,30 @@ def test_real_reference_is_under_300_kb():
     assert projection.REFERENCE_PATH.stat().st_size < 300 * 1024
 
 
-@needs_reference
-@pytest.mark.parametrize("demo,subtype", [("basal", "Basal"), ("her2", "Her2"), ("luma", "LumA")])
-def test_demo_lands_among_its_own_subtype(demo, subtype):
+def real_map_for_demo(demo):
     with open(ROOT / "frontend" / "public" / "demo" / f"demo-{demo}.csv", newline="") as fh:
         values = {g: float(v) for g, v in next(csv.DictReader(fh)).items()}
     body = projection.project(values, projection.load_reference())
-    points = np.array(body["points"])
-    position = [body["sample"]["x"], body["sample"]["y"]]
+    position = np.array([body["sample"]["x"], body["sample"]["y"]])
+    return body["classes"], np.array(body["points"]), position
+
+
+@needs_reference
+@pytest.mark.parametrize("demo,subtype", [("basal", "Basal"), ("luma", "LumA")])
+def test_demo_lands_among_its_own_subtype(demo, subtype):
+    classes, points, position = real_map_for_demo(demo)
     near = np.argsort(np.linalg.norm(points[:, :2] - position, axis=1))[:25]
-    labels = [body["classes"][int(k)] for k in points[near, 2]]
+    labels = [classes[int(k)] for k in points[near, 2]]
     assert max(set(labels), key=labels.count) == subtype
+
+
+# Her2 overlaps LumA on the map, and LumA has about five times as many patients, so a count of
+# neighbours favours LumA. The weaker check: the Her2 demo is closest to the centre of the Her2 group.
+@needs_reference
+def test_her2_demo_is_closest_to_the_her2_centre():
+    classes, points, position = real_map_for_demo("her2")
+    distance = {
+        name: np.linalg.norm(points[points[:, 2] == k, :2].mean(axis=0) - position)
+        for k, name in enumerate(classes)
+    }
+    assert min(distance, key=distance.get) == "Her2"

@@ -74,8 +74,8 @@ function SampleMap({ map }: Props) {
 
       <p className="note">
         This is an overview, not how the model decides. It squeezes 50 genes into two directions
-        (PCA): left to right holds {first}% of the variation, bottom to top {second}%. Samples that
-        look close here can still differ, and the model uses all 50 genes.
+        (PCA): left to right holds {first}% of the variation, bottom to top {second}%. The groups
+        overlap here, so a sample can sit among another subtype. The model uses all 50 genes.
       </p>
     </section>
   )
