@@ -1,9 +1,10 @@
 """
 Writes model_bundle/reference.json: the 2D map behind the "where the sample sits" plot.
 
-It takes about 700 development patients (never test patients), scales their 50 genes the same
-way the model does, and runs PCA to get two directions. The file holds those directions and
-one point per patient with its PAM50 label. No sample or patient names are written.
+It uses development patients only (never test patients) and scales their 50 genes the same way
+the model does. Linear discriminant analysis (LDA), fitted on all of them, finds the two
+directions that best separate the five PAM50 labels. The file holds those directions and about
+700 patients as points with their label. No sample or patient names are written.
 
 Needs only: numpy. Run from the repository root:
     python scripts/make_reference.py --expr PATH/TO/EXPRESSION.csv
@@ -82,16 +83,31 @@ def read_expression(path, samples, genes):
     return matrix
 
 
-def fit_map(z):
-    """PCA: the centre, the two main directions and the share of variation each explains."""
+def fit_map(z, labels):
+    """LDA: the two directions that pull the subtypes furthest apart, compared with the spread
+    inside each subtype. Also returns each direction's share of that separation."""
     center = z.mean(axis=0)
-    _, s, vt = np.linalg.svd(z - center, full_matrices=False)
-    components = vt[:2]
+    within = np.zeros((z.shape[1], z.shape[1]))
+    between = np.zeros_like(within)
+    for label in np.unique(labels):
+        group = z[labels == label]
+        mean = group.mean(axis=0)
+        within += (group - mean).T @ (group - mean)
+        between += len(group) * np.outer(mean - center, mean - center)
+    within /= len(z) - len(np.unique(labels))
+    between /= len(z)
+    # rescale so that the spread inside a subtype is 1 in every direction, then take the two
+    # directions along which the subtype centres differ the most
+    values, vectors = np.linalg.eigh(within + 1e-6 * np.eye(len(within)))
+    whiten = vectors / np.sqrt(values)
+    strength, directions = np.linalg.eigh(whiten.T @ between @ whiten)
+    components = (whiten @ directions[:, ::-1][:, :2]).T
     # a direction's sign is arbitrary: fix it so that repeated runs draw the same picture
     for row in components:
         if row[np.abs(row).argmax()] < 0:
             row *= -1
-    return center, components, (s[:2] ** 2 / (s**2).sum())
+    strength = np.clip(strength[::-1], 0, None)
+    return center, components, strength[:2] / strength.sum()
 
 
 def check_demos(reference, mean, scale, folder):
@@ -127,11 +143,13 @@ def main():
     genes, classes = meta["genes"], meta["classes"]
     mean, scale = np.array(model["mean"]), np.array(model["scale"])
 
-    patients = pick(read_dev_patients(args.split), N_POINTS)
+    patients = read_dev_patients(args.split)
     matrix = read_expression(args.expr, [s for s, _ in patients], genes)
     z = (matrix - mean) / scale
-    center, components, explained = fit_map(z)
+    center, components, explained = fit_map(z, np.array([label for _, label in patients]))
     xy = (z - center) @ components.T
+    position = dict(zip(patients, xy))
+    shown = pick(patients, N_POINTS)
 
     reference = {
         "genes": genes,
@@ -140,7 +158,7 @@ def main():
         "components": components.tolist(),
         "explained": explained.tolist(),
         "points": [[round(float(x), 3), round(float(y), 3), classes.index(label)]
-                   for (x, y), (_, label) in zip(xy, patients)],
+                   for (x, y), label in ((position[p], p[1]) for p in shown)],
     }
     text = json.dumps(reference, separators=(",", ":"))
     if len(text.encode()) >= MAX_BYTES:
@@ -149,8 +167,8 @@ def main():
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text + "\n")
 
-    print(f"{path}: {len(patients)} patients, {len(text) // 1024} KB, "
-          f"two directions explain {100 * explained.sum():.0f}% of the variation")
+    print(f"{path}: {len(shown)} points, {len(text) // 1024} KB, "
+          f"directions fitted on {len(patients)} development patients")
     check_demos(reference, mean, scale, args.demos)
 
 

@@ -101,6 +101,18 @@ def test_script_writes_a_usable_file_from_dev_patients_only(tmp_path, monkeypatc
     assert len(dev) == 900 and ("S0", "Basal") not in dev
 
 
+def test_map_picks_the_direction_that_separates_the_labels_not_the_widest_one():
+    rng = np.random.default_rng(1)
+    labels = np.repeat(["a", "b", "c"], 200)
+    z = rng.normal(0, 1, (600, 4))
+    z[:, 0] *= 20  # very wide, but says nothing about the label
+    z[:, 1] += np.repeat([0, 6, 12], 200)
+    z[:, 2] += np.repeat([0, 8, 0], 200)
+    _, components, explained = make_reference.fit_map(z, labels)
+    assert np.abs(components[:, 0]).max() < 0.1 * np.abs(components[:, 1:3]).max()
+    assert explained.sum() == pytest.approx(1, abs=0.02)
+
+
 # The two tests below check the real file. They are skipped until it has been made and committed.
 needs_reference = pytest.mark.skipif(
     not projection.REFERENCE_PATH.exists(), reason="model_bundle/reference.json not made yet"
