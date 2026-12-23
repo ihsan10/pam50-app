@@ -4,6 +4,7 @@ import type {
   ModelInfo,
   PredictRequest,
   PredictResponse,
+  ProjectResponse,
 } from './types'
 
 export class ApiError extends Error {
@@ -70,6 +71,14 @@ export function predict(values: PredictRequest['values']): Promise<PredictRespon
 
 export function explain(values: PredictRequest['values']): Promise<ExplainResponse> {
   return request<ExplainResponse>(apiUrl('/api/explain'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values }),
+  })
+}
+
+export function project(values: PredictRequest['values']): Promise<ProjectResponse> {
+  return request<ProjectResponse>(apiUrl('/api/project'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ values }),

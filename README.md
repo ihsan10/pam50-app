@@ -94,6 +94,7 @@ On 655 held-out patients: macro F1 0.910, balanced accuracy 0.926. The test set 
 backend/        FastAPI service (model.py loads the bundle; main.py has the endpoints)
 frontend/       React + Vite + TypeScript app
 model_bundle/   the trained model: model.json, meta.json, applicability.json
+                reference.json: the sample map (made by scripts/make_reference.py)
 scripts/        make_demo_samples.py (writes the demo files from local training outputs)
 docs/           model-notes.md
 train.py        training and evaluation (needs the GSE96058 files, not committed)

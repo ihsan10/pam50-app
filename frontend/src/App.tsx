@@ -4,7 +4,7 @@ import { getModel } from './api'
 import ErrorNotice from './ErrorNotice'
 import Nav from './Nav'
 import type { AppContext } from './appContext'
-import type { ExplainResponse, ModelInfo, PredictResponse } from './types'
+import type { ExplainResponse, ModelInfo, PredictResponse, ProjectResponse } from './types'
 
 const TITLES: Record<string, string> = {
   '/': 'Home',
@@ -20,6 +20,7 @@ function App() {
   const [failed, setFailed] = useState(false)
   const [result, setResultState] = useState<PredictResponse | null>(null)
   const [evidence, setEvidence] = useState<ExplainResponse | null>(null)
+  const [map, setMap] = useState<ProjectResponse | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -42,13 +43,18 @@ function App() {
     setAttempt((n) => n + 1)
   }
 
-  // the result and its evidence always change together, so a new result never shows old evidence
-  function setResult(next: PredictResponse, nextEvidence: ExplainResponse | null) {
+  // the result, its evidence and its map always change together, so a new result never shows old ones
+  function setResult(
+    next: PredictResponse,
+    nextEvidence: ExplainResponse | null,
+    nextMap: ProjectResponse | null,
+  ) {
     setResultState(next)
     setEvidence(nextEvidence)
+    setMap(nextMap)
   }
 
-  const context: AppContext = { model, result, evidence, setResult }
+  const context: AppContext = { model, result, evidence, map, setResult }
 
   let footer = 'Loading model information...'
   if (model) {

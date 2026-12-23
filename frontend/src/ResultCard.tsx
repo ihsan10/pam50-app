@@ -1,16 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { COLOURS } from './colours'
 import { confidenceBand } from './confidence'
 import type { ModelInfo, PredictResponse } from './types'
-
-// Colour-blind-safe palette (Okabe-Ito). Colour is never the only cue: every bar
-// also has its name and its value written out.
-const COLOURS: Record<string, string> = {
-  Basal: '#D55E00',
-  Her2: '#CC79A7',
-  LumA: '#0072B2',
-  LumB: '#56B4E9',
-  Normal: '#009E73',
-}
 
 const BAND_TEXT = {
   high: 'High: the top probability is 0.90 or more.',
