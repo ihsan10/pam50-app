@@ -79,7 +79,7 @@ ANLN,3.40
 ## The model
 Logistic regression (v2.0.0) on 50 PAM50 genes, trained on GSE96058 (SCAN-B RNA-seq). The split was done by patient, so no patient is in both training and test data.
 
-On 655 held-out patients: macro F1 0.910, balanced accuracy 0.926. The test set had been looked at once before the final model was chosen, so these are honest but not a fresh untouched estimate. XGBoost scored the same within noise (0.897), so the simpler model was kept. Full details, results and limits: [docs/model-notes.md](docs/model-notes.md).
+On 655 held-out patients: macro F1 0.910, balanced accuracy 0.926. The test set had been looked at once before the final model was chosen, so these are honest but not a fresh untouched estimate. XGBoost scored the same within noise (0.897), so the simpler model was kept. Full details, results and limits: [docs/model-notes.md](docs/model-notes.md). Requirements and UML diagrams: [docs/SRS.md](docs/SRS.md).
 
 ## Limits
 - It measures agreement with an algorithm, not truth. The labels in the training data are PAM50 algorithm outputs.
